@@ -374,10 +374,9 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       return (
         <div
           style={{
-            paddingBottom:
-              'calc(env(safe-area-inset-bottom, 0px) + var(--app-viewport-bottom-offset, 0px))',
+            paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
           }}
-          className="pointer-events-none fixed inset-x-0 bottom-3 sm:bottom-4 lg:bottom-5 z-50 flex justify-center px-2 sm:px-4"
+          className="pointer-events-none absolute inset-x-0 bottom-0 sm:relative sm:inset-auto sm:shrink-0 z-50 w-full flex justify-center px-2 sm:px-4 sm:pt-1.5"
         >
           <button
             ref={setDockElement}
@@ -475,10 +474,9 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
     return (
       <div
         style={{
-          paddingBottom:
-            'calc(env(safe-area-inset-bottom, 0px) + var(--app-viewport-bottom-offset, 0px))',
+          paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))',
         }}
-        className="pointer-events-none fixed inset-x-0 bottom-3 sm:bottom-4 lg:bottom-5 z-50 flex justify-center px-2 sm:px-3 lg:px-4"
+        className="pointer-events-none absolute inset-x-0 bottom-0 sm:relative sm:inset-auto sm:shrink-0 z-50 w-full flex justify-center px-2 sm:px-3 lg:px-4 sm:pt-1.5"
       >
         <nav
           ref={setDockElement}

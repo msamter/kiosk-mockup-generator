@@ -722,14 +722,6 @@ export function App() {
       : {}
     : { background: studioBg.background };
 
-  const isEdgeBleedScene =
-    activeScene === 'peek' ||
-    activeScene === 'offset' ||
-    activeScene === 'quad' ||
-    activeScene === 'masonry' ||
-    activeScene === 'tilt-right' ||
-    activeScene === 'tilt-left';
-
   return (
     <div
       onDragEnter={handleWindowDragEnter}
@@ -739,9 +731,10 @@ export function App() {
       onDrop={handleWindowDrop}
       style={{
         ...stageBackdropStyle,
+        top: 'var(--app-viewport-top, 0px)',
         height: 'min(100dvh, var(--app-viewport-height, 100dvh))',
       }}
-      className={`relative w-full min-h-0 overflow-x-clip flex items-center justify-center ${
+      className={`fixed inset-x-0 w-full min-h-0 overflow-hidden flex flex-col ${
         isTransparentBackdrop && !isCapturing ? 'studio-checkerboard' : ''
       } ${isCapturing ? 'studio-hide-cursor' : ''}`}
     >
@@ -763,9 +756,9 @@ export function App() {
         <main
           ref={stageViewportRef}
           aria-label={SCENE_STAGE_LABELS[activeScene]}
-          className={`relative isolate z-0 w-full h-full flex items-center justify-center select-none ${
-            isEdgeBleedScene ? 'overflow-hidden' : 'overflow-x-clip overflow-y-visible'
-          } ${isCapturing ? '' : 'studio-stage-clearance'}`}
+          className={`relative isolate z-0 flex-1 min-h-0 w-full flex items-center justify-center select-none overflow-hidden ${
+            isCapturing ? '' : 'studio-stage-clearance'
+          }`}
         >
           <div
             ref={stageContentRef}

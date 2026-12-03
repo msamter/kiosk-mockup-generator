@@ -485,7 +485,7 @@ export function useViewportScale(
           const padY =
             (parseFloat(computed.paddingTop) || 0) + (parseFloat(computed.paddingBottom) || 0);
           nextWidth = Math.max(200, Math.round(container.clientWidth - padX));
-          nextHeight = Math.max(200, Math.round(container.clientHeight - padY));
+          nextHeight = Math.max(160, Math.round(container.clientHeight - padY));
         }
 
         setViewport((prev) =>
@@ -564,18 +564,18 @@ export function useViewportScale(
       : isTablet && baseDesktopMarginX > 0
         ? Math.min(baseDesktopMarginX, 48)
         : baseDesktopMarginX;
-    // Stage container padding already reserves taskbar and top-button clearance on
-    // tablet/desktop; this margin guarantees breathing room for rounded bezels and drop shadows.
+    // On tablet/desktop, <main> sits in a flex column above the taskbar with top/bottom
+    // padding; this extra vertical margin keeps rounded bezels and drop shadows clear of edges.
     const marginY =
       (isMobile ? lockup.mobileMarginY : baseDesktopMarginY) === 0
         ? 0
         : isMobile
           ? lockup.mobileMarginY
           : isTablet
-            ? 64
-            : 56;
+            ? 44
+            : 48;
     const availableWidth = Math.max(240, viewport.width - marginX);
-    const availableHeight = Math.max(200, viewport.height - marginY);
+    const availableHeight = Math.max(160, viewport.height - marginY);
     const rawScale = Math.min(1, availableWidth / lockup.width, availableHeight / lockup.height);
     const safeScale = Number.isFinite(rawScale)
       ? Math.round(Math.max(0.1, Math.min(1, rawScale)) * 10000) / 10000
