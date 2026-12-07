@@ -220,7 +220,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                   <p className="text-xs font-medium text-neutral-200">
                     Frame <span className="font-mono-tabular">{frameIndex}</span>
                   </p>
-                  <p className="text-[11px] leading-relaxed text-neutral-500 max-w-[190px]">
+                  <p className="text-[11px] leading-relaxed text-neutral-400 max-w-[190px]">
                     Drop an image here, upload assets, or paste a URL below
                   </p>
                 </div>
@@ -248,6 +248,14 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
       </div>
     );
 
+    const isLightSurface = isTransparentBackdrop || backgroundTone >= 52;
+    const selectionRingClass =
+      !isCapturing && isSelected
+        ? isLightSurface
+          ? 'ring-2 ring-neutral-900/45 ring-offset-2 ring-offset-transparent'
+          : 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
+        : '';
+
     if (!showBezel) {
       return (
         <div
@@ -257,9 +265,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           style={{
             boxShadow: deviceShadow || undefined,
           }}
-          className={`group/phone relative rounded-[36px] shrink-0 transition-shadow duration-200 ${
-            !isCapturing && isSelected ? 'ring-2 ring-white/40 ring-offset-2 ring-offset-transparent' : ''
-          }`}
+          className={`group/phone relative rounded-[36px] shrink-0 transition-shadow duration-200 ${selectionRingClass}`}
         >
           {screenContent}
         </div>
@@ -316,9 +322,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
             boxShadow: deviceShadow || undefined,
             padding: '4px',
           }}
-          className={`relative rounded-[54px] transition-shadow duration-200 ${
-            !isCapturing && isSelected ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent' : ''
-          }`}
+          className={`relative rounded-[54px] transition-shadow duration-200 ${selectionRingClass}`}
         >
           {/* Inner glossy black bezel */}
           <div

@@ -481,7 +481,9 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
         <nav
           ref={setDockElement}
           aria-label="Studio controls"
-          className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[96vw] rounded-[24px] lg:rounded-[28px] border backdrop-blur-2xl p-1.5 lg:p-2 ${dockSurface}`}
+          className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[96vw] max-h-[min(46dvh,calc(var(--app-viewport-height,100dvh)-120px))] overflow-y-auto overscroll-contain sm:max-h-none sm:overflow-visible rounded-[24px] lg:rounded-[28px] border backdrop-blur-2xl p-1.5 lg:p-2 ${
+            isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
+          } ${dockSurface}`}
         >
           <UrlPopover
             isOpen={urlPopoverOpen}

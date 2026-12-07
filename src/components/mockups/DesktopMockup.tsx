@@ -330,7 +330,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
                       {spec.aspectRatioLabel}
                     </span>
                   </p>
-                  <p className="text-xs leading-relaxed text-neutral-500 max-w-[280px]">
+                  <p className="text-xs leading-relaxed text-neutral-400 max-w-[280px]">
                     Drop a screenshot here, upload assets, or paste a live website URL below
                   </p>
                 </div>
@@ -358,6 +358,14 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
       </div>
     );
 
+    const isLightSurface = isTransparentBackdrop || backgroundTone >= 52;
+    const selectionRingClass =
+      !isCapturing && isSelected
+        ? isLightSurface
+          ? 'ring-2 ring-neutral-900/45 ring-offset-2 ring-offset-transparent'
+          : 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
+        : '';
+
     // Frameless display mode (Bezel OFF)
     if (!showBezel) {
       return (
@@ -368,11 +376,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
           style={{
             boxShadow: deviceShadow || undefined,
           }}
-          className={`group/desktop relative rounded-[20px] shrink-0 transition-shadow duration-200 ${
-            !isCapturing && isSelected
-              ? 'ring-2 ring-white/40 ring-offset-2 ring-offset-transparent'
-              : ''
-          }`}
+          className={`group/desktop relative rounded-[20px] shrink-0 transition-shadow duration-200 ${selectionRingClass}`}
         >
           {screenContent}
         </div>
@@ -395,11 +399,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
               boxShadow: deviceShadow || undefined,
               padding: '3px',
             }}
-            className={`relative rounded-[22px] transition-shadow duration-200 ${
-              !isCapturing && isSelected
-                ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-                : ''
-            }`}
+            className={`relative rounded-[22px] transition-shadow duration-200 ${selectionRingClass}`}
           >
             <div
               style={{ boxShadow: `inset 0 0 0 1px ${finish.rimHighlight}` }}
@@ -473,11 +473,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
               boxShadow: deviceShadow || undefined,
               padding: '3px 3px 2px 3px',
             }}
-            className={`relative z-10 rounded-t-[24px] rounded-b-[6px] transition-shadow duration-200 ${
-              !isCapturing && isSelected
-                ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-                : ''
-            }`}
+            className={`relative z-10 rounded-t-[24px] rounded-b-[6px] transition-shadow duration-200 ${selectionRingClass}`}
           >
             <div
               style={{ boxShadow: `inset 0 0 0 1px ${finish.rimHighlight}` }}
@@ -544,11 +540,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
               boxShadow: deviceShadow || undefined,
               padding: '3px',
             }}
-            className={`relative rounded-[18px] transition-shadow duration-200 ${
-              !isCapturing && isSelected
-                ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-                : ''
-            }`}
+            className={`relative rounded-[18px] transition-shadow duration-200 ${selectionRingClass}`}
           >
             <div
               style={{ boxShadow: `inset 0 0 0 1px ${finish.rimHighlight}` }}
@@ -605,11 +597,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
           boxShadow: deviceShadow || undefined,
           borderColor: metal.windowBorder,
         }}
-        className={`group/desktop relative rounded-[16px] overflow-hidden border shrink-0 transition-shadow duration-200 ${
-          !isCapturing && isSelected
-            ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-            : ''
-        }`}
+        className={`group/desktop relative rounded-[16px] overflow-hidden border shrink-0 transition-shadow duration-200 ${selectionRingClass}`}
       >
         {/* Native desktop window titlebar */}
         <div

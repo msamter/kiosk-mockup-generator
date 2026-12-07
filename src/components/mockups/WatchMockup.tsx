@@ -287,7 +287,7 @@ export const WatchMockup: React.FC<WatchMockupProps> = React.memo(
                   <p className="text-xs font-medium text-neutral-200">
                     Watch <span className="font-mono-tabular">{frameIndex}</span>
                   </p>
-                  <p className="text-[11px] leading-snug text-neutral-500 max-w-[150px]">
+                  <p className="text-[11px] leading-snug text-neutral-400 max-w-[150px]">
                     Drop image, upload, or paste URL
                   </p>
                 </div>
@@ -306,6 +306,14 @@ export const WatchMockup: React.FC<WatchMockupProps> = React.memo(
       </div>
     );
 
+    const isLightSurface = isTransparentBackdrop || backgroundTone >= 52;
+    const selectionRingClass =
+      !isCapturing && isSelected
+        ? isLightSurface
+          ? 'ring-2 ring-neutral-900/45 ring-offset-2 ring-offset-transparent'
+          : 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
+        : '';
+
     // Frameless pure circular watch display when Bezel is OFF
     if (!showBezel) {
       return (
@@ -316,11 +324,7 @@ export const WatchMockup: React.FC<WatchMockupProps> = React.memo(
           style={{
             boxShadow: deviceShadow || undefined,
           }}
-          className={`group/watch relative rounded-full shrink-0 transition-shadow duration-200 ${
-            !isCapturing && isSelected
-              ? 'ring-2 ring-white/40 ring-offset-2 ring-offset-transparent'
-              : ''
-          }`}
+          className={`group/watch relative rounded-full shrink-0 transition-shadow duration-200 ${selectionRingClass}`}
         >
           {screenContent}
         </div>
@@ -388,7 +392,9 @@ export const WatchMockup: React.FC<WatchMockupProps> = React.memo(
               height: `${crownHeightPx}px`,
               right: `-${crownWidthPx - 2}px`,
               background: hardware.crownGradient,
-              boxShadow: `inset -1px 0 0 ${finish.buttonHighlight}, 0 4px 10px rgba(0, 0, 0, 0.35)`,
+              boxShadow: suppressShadow
+                ? `inset -1px 0 0 ${finish.buttonHighlight}`
+                : `inset -1px 0 0 ${finish.buttonHighlight}, 0 4px 10px rgba(0, 0, 0, 0.35)`,
             }}
             className="pointer-events-none absolute top-1/2 -translate-y-1/2 rounded-r-[7px] overflow-hidden"
           >
@@ -405,11 +411,7 @@ export const WatchMockup: React.FC<WatchMockupProps> = React.memo(
               boxShadow: deviceShadow || undefined,
               padding: '5px',
             }}
-            className={`relative rounded-full transition-shadow duration-200 ${
-              !isCapturing && isSelected
-                ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-                : ''
-            }`}
+            className={`relative rounded-full transition-shadow duration-200 ${selectionRingClass}`}
           >
             {/* Domed 3D obsidian glass bezel surround */}
             <div

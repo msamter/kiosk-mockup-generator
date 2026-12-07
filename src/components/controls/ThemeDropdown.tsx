@@ -416,7 +416,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
                             ? 'text-white/75'
                             : 'text-neutral-950/70'
                           : isLightSurface
-                            ? 'text-neutral-500'
+                            ? 'text-neutral-600'
                             : 'text-neutral-400'
                       }`}
                     >

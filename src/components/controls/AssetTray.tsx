@@ -294,7 +294,11 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
           </button>
         ) : (
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+            <div
+              className={`flex items-center gap-2.5 overflow-x-auto pt-2 px-1.5 pb-1.5 -mx-1.5 ${
+                isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
+              }`}
+            >
               {assets.map((asset) => (
                 <div
                   key={asset.id}

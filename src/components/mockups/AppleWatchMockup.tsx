@@ -294,7 +294,7 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
                   <p className="text-xs font-medium text-neutral-200">
                     Watch <span className="font-mono-tabular">{frameIndex}</span>
                   </p>
-                  <p className="text-[11px] leading-snug text-neutral-500 max-w-[155px]">
+                  <p className="text-[11px] leading-snug text-neutral-400 max-w-[155px]">
                     Drop image, upload, or paste URL
                   </p>
                 </div>
@@ -313,6 +313,14 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
       </div>
     );
 
+    const isLightSurface = isTransparentBackdrop || backgroundTone >= 52;
+    const selectionRingClass =
+      !isCapturing && isSelected
+        ? isLightSurface
+          ? 'ring-2 ring-neutral-900/45 ring-offset-2 ring-offset-transparent'
+          : 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
+        : '';
+
     // Frameless squircle Apple Watch display when Bezel is OFF
     if (!showBezel) {
       return (
@@ -324,11 +332,7 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
             borderRadius: `${framelessRadiusPx}px`,
             boxShadow: deviceShadow || undefined,
           }}
-          className={`group/watch relative shrink-0 transition-shadow duration-200 ${
-            !isCapturing && isSelected
-              ? 'ring-2 ring-white/40 ring-offset-2 ring-offset-transparent'
-              : ''
-          }`}
+          className={`group/watch relative shrink-0 transition-shadow duration-200 ${selectionRingClass}`}
         >
           {screenContent}
         </div>
@@ -387,7 +391,9 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
               right: `-${crownWidthPx - 2}px`,
               top: `${Math.round(caseHeightPx * 0.24)}px`,
               background: hardware.crownGradient,
-              boxShadow: `inset -1px 0 0 ${finish.buttonHighlight}, 0 4px 10px rgba(0, 0, 0, 0.35)`,
+              boxShadow: suppressShadow
+                ? `inset -1px 0 0 ${finish.buttonHighlight}`
+                : `inset -1px 0 0 ${finish.buttonHighlight}, 0 4px 10px rgba(0, 0, 0, 0.35)`,
             }}
             className="pointer-events-none absolute rounded-r-[7px] overflow-hidden"
           >
@@ -406,7 +412,9 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
               right: `-${sideBtnWidthPx - 1}px`,
               top: `${Math.round(caseHeightPx * 0.51)}px`,
               background: finish.buttonColor,
-              boxShadow: `inset -1px 0 0 ${finish.buttonHighlight}, 0 2px 6px rgba(0, 0, 0, 0.3)`,
+              boxShadow: suppressShadow
+                ? `inset -1px 0 0 ${finish.buttonHighlight}`
+                : `inset -1px 0 0 ${finish.buttonHighlight}, 0 2px 6px rgba(0, 0, 0, 0.3)`,
             }}
             className="pointer-events-none absolute rounded-r-[4px]"
           />
@@ -419,11 +427,7 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
               borderRadius: `${outerCaseRadiusPx}px`,
               padding: '6px',
             }}
-            className={`relative transition-shadow duration-200 ${
-              !isCapturing && isSelected
-                ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-                : ''
-            }`}
+            className={`relative transition-shadow duration-200 ${selectionRingClass}`}
           >
             {/* Edge-to-edge curved black glass bezel */}
             <div

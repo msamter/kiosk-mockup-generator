@@ -180,7 +180,7 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
                       borderRadius: '56px',
                       background: palette.extrusionBg,
                       boxShadow:
-                        sliceIdx === EXTRUSION_DEPTHS.length - 1
+                        sliceIdx === EXTRUSION_DEPTHS.length - 1 && !(isTransparentBackdrop && isCapturing)
                           ? `inset 0 0 0 1px ${palette.extrusionEdge}, 0 38px 68px rgba(0, 0, 0, 0.34)`
                           : `inset 0 0 0 1px ${palette.extrusionEdge}`,
                       transform: `translateZ(${depth}px)`,

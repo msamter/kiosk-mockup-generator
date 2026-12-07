@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock, ExternalLink, Globe, Trash2, X } from 'lucide-react';
 import {
   loadRecentUrls,
@@ -22,6 +23,7 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
     const [inputValue, setInputValue] = useState(activeUrl ?? '');
     const [error, setError] = useState<string | null>(null);
     const [recentUrls, setRecentUrls] = useState<RecentUrlEntry[]>(() => loadRecentUrls());
+    const [desktopRightPx, setDesktopRightPx] = useState<number>(16);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);
     const restoreFocusRafRef = useRef<number | null>(null);
@@ -33,6 +35,19 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
           restoreFocusRafRef.current = null;
         }
       };
+    }, []);
+
+    const syncPopoverAnchor = useCallback(() => {
+      if (typeof document === 'undefined' || typeof window === 'undefined') return;
+      const trigger = document.querySelector<HTMLButtonElement>(
+        '[data-url-popover-trigger="true"]'
+      );
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const viewportW = window.innerWidth || document.documentElement.clientWidth || 1024;
+      const desiredRight = viewportW - rect.right;
+      const maxRight = Math.max(12, viewportW - 372);
+      setDesktopRightPx(Math.round(Math.max(12, Math.min(desiredRight, maxRight))));
     }, []);
 
     const closeAndRestoreFocus = useCallback(() => {
@@ -51,6 +66,7 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
 
     useEffect(() => {
       if (!isOpen) return;
+      syncPopoverAnchor();
       setInputValue(activeUrl ?? '');
       setError(null);
       setRecentUrls(loadRecentUrls());
@@ -59,7 +75,7 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
         inputRef.current?.select();
       });
       return () => cancelAnimationFrame(rafId);
-    }, [isOpen, activeUrl]);
+    }, [isOpen, activeUrl, syncPopoverAnchor]);
 
     useEffect(() => {
       if (!isOpen) return;
@@ -84,12 +100,20 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
       };
 
       window.addEventListener('keydown', handleKeyDown);
+      window.addEventListener('resize', syncPopoverAnchor, { passive: true });
+      window.addEventListener('orientationchange', syncPopoverAnchor, { passive: true });
+      window.addEventListener('studio-dock-metrics', syncPopoverAnchor, { passive: true });
+      window.visualViewport?.addEventListener('resize', syncPopoverAnchor, { passive: true });
       document.addEventListener('pointerdown', handlePointerDown);
       return () => {
         window.removeEventListener('keydown', handleKeyDown);
+        window.removeEventListener('resize', syncPopoverAnchor);
+        window.removeEventListener('orientationchange', syncPopoverAnchor);
+        window.removeEventListener('studio-dock-metrics', syncPopoverAnchor);
+        window.visualViewport?.removeEventListener('resize', syncPopoverAnchor);
         document.removeEventListener('pointerdown', handlePointerDown);
       };
-    }, [isOpen, closeAndRestoreFocus, onClose]);
+    }, [isOpen, closeAndRestoreFocus, onClose, syncPopoverAnchor]);
 
     if (!isOpen) return null;
 
@@ -115,7 +139,7 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
       : 'bg-[#1c1c20]/96 border-white/14 text-neutral-100 shadow-[0_24px_64px_rgba(0,0,0,0.72),0_4px_16px_rgba(0,0,0,0.4)]';
 
     const inputSurface = isLightSurface
-      ? 'bg-black/[0.05] border-black/12 text-neutral-950 placeholder:text-neutral-500 focus:bg-white focus:border-neutral-900/50'
+      ? 'bg-black/[0.05] border-black/12 text-neutral-950 placeholder:text-neutral-600 focus:bg-white focus:border-neutral-900/50'
       : 'bg-white/[0.06] border-white/14 text-neutral-50 placeholder:text-neutral-400 focus:bg-white/[0.1] focus:border-white/45';
 
     const primaryBtn = isLightSurface
@@ -130,14 +154,21 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
       ? 'bg-black/[0.05] hover:bg-black/[0.1] text-neutral-800 border-black/10'
       : 'bg-white/[0.06] hover:bg-white/[0.12] text-neutral-200 border-white/12';
 
-    return (
+    const popoverContent = (
       <div
         id="studio-url-popover"
         ref={panelRef}
         role="dialog"
         aria-modal="false"
         aria-label="Preview live website URL"
-        className={`m3-menu-enter origin-bottom absolute bottom-[calc(100%+17px)] inset-x-0 mx-auto md:inset-x-auto md:mx-0 md:right-3 z-50 w-[min(92vw,360px)] max-h-[min(60dvh,var(--studio-dock-available-above,340px))] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-2xl p-4 ${
+        style={
+          {
+            bottom:
+              'max(calc(80px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 84px) + 12px))',
+            '--url-popover-right': `${desktopRightPx}px`,
+          } as React.CSSProperties
+        }
+        className={`m3-menu-enter origin-bottom md:origin-bottom-right fixed z-[55] inset-x-0 mx-auto md:inset-x-auto md:mx-0 md:right-[var(--url-popover-right)] w-[min(92vw,360px)] max-h-[min(60dvh,var(--studio-dock-available-above,340px))] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-2xl p-4 ${
           isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
         } ${panelSurface}`}
       >
@@ -277,6 +308,10 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
         )}
       </div>
     );
+
+    return typeof document !== 'undefined'
+      ? createPortal(popoverContent, document.body)
+      : popoverContent;
   }
 );
 

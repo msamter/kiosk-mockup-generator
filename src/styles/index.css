@@ -41,6 +41,10 @@
   }
 }
 
+.studio-stage-clearance {
+  padding-top: calc(52px + env(safe-area-inset-top, 0px));
+}
+
 @media (min-width: 640px) {
   .studio-stage-clearance {
     padding-top: calc(64px + env(safe-area-inset-top, 0px));

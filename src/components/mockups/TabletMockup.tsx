@@ -245,7 +245,7 @@ export const TabletMockup: React.FC<TabletMockupProps> = React.memo(
                     </span>
                     <span className="text-neutral-400 font-normal">{spec.sizeLabel}</span>
                   </p>
-                  <p className="text-xs leading-relaxed text-neutral-500 max-w-[230px]">
+                  <p className="text-xs leading-relaxed text-neutral-400 max-w-[230px]">
                     Drop an image here, upload assets, or paste a URL below
                   </p>
                 </div>
@@ -264,6 +264,14 @@ export const TabletMockup: React.FC<TabletMockupProps> = React.memo(
       </div>
     );
 
+    const isLightSurface = isTransparentBackdrop || backgroundTone >= 52;
+    const selectionRingClass =
+      !isCapturing && isSelected
+        ? isLightSurface
+          ? 'ring-2 ring-neutral-900/45 ring-offset-2 ring-offset-transparent'
+          : 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
+        : '';
+
     if (!showBezel) {
       return (
         <div
@@ -274,11 +282,7 @@ export const TabletMockup: React.FC<TabletMockupProps> = React.memo(
             borderRadius: `${framelessRadiusPx}px`,
             boxShadow: deviceShadow || undefined,
           }}
-          className={`group/tablet relative shrink-0 transition-shadow duration-200 ${
-            !isCapturing && isSelected
-              ? 'ring-2 ring-white/40 ring-offset-2 ring-offset-transparent'
-              : ''
-          }`}
+          className={`group/tablet relative shrink-0 transition-shadow duration-200 ${selectionRingClass}`}
         >
           {screenContent}
         </div>
@@ -370,11 +374,7 @@ export const TabletMockup: React.FC<TabletMockupProps> = React.memo(
             borderRadius: `${spec.outerRadiusPx}px`,
             padding: '4px',
           }}
-          className={`relative transition-shadow duration-200 ${
-            !isCapturing && isSelected
-              ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-              : ''
-          }`}
+          className={`relative transition-shadow duration-200 ${selectionRingClass}`}
         >
           {/* Uniform slim obsidian glass bezel */}
           <div
