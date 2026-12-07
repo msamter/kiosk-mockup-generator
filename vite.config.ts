@@ -17,7 +17,7 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
           const removeNestedAistudioDirs = (dir: string): void => {
             if (!fs.existsSync(dir)) return;
             for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
@@ -36,7 +36,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {
