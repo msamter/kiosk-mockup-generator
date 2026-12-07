@@ -1,15 +1,25 @@
-# WELLBE+ Mockups
+# Kiosk – Multi-Device Mockup Showcase Studio
 
-Interactive dual-device mockup showcase for **WELLBE+**, pairing live mobile (`wellbe-mobile`) and smartwatch (`wellbe-watch`) frames with studio gradients, bezel finish controls, and clean UI-free screenshot export.
+Interactive multi-device mockup studio for showcasing live web apps and custom screenshots across smartphones, tablets, desktops, smartwatches, and photorealistic live-action scenes—with neutral studio backdrops, synchronized hardware finishes, and clean 16:9 PNG export.
 
 ## Key Features
 
-- **Side-by-Side Device Stage:** Displays the mobile prototype on the left and the circular smartwatch prototype on the right inside live interactive frames.
-- **Studio Backdrop Gradients:** Switch between dark black neutral and light grey neutral studio backgrounds to inspect contrast and visual hierarchy.
-- **Bezel Color Options:** Toggle bezel finishes across black, grey, silver, and white.
-- **Clean Screenshot Capture:** Top-right capture action exports only the mockups and studio backdrop without floating UI controls.
+- **9 Themes & 57 Scenes:** Switch between **Grid**, **Angles**, **Stack**, **Wave**, **Dynamic** (3D extruded angles), **Terminal** (Desktop, MacBook, Ultrawide, Browser), **Scribe** (11", Mini, Pro 13", Ultra 14.6", Pair), **Hourglass** (Pixel Watch & Apple Watch), and **Live Action** (photorealistic scenes with perspective-warped screens).
+- **Live URL & Screenshot Uploads:** Preview any `http://`/`https://` web app inside sandboxed device frames or drag-and-drop up to 32 PNG/JPG/WebP/GIF screenshots (with cover/contain toggle and auto-fill).
+- **Studio Backdrops & Bezel Finishes:** Strictly neutral achromatic radial studio gradients (**Black**, **Charcoal**, **Mid Grey**, **Silver**), transparent PNG backdrop mode, frameless toggle, and synchronized **Black**, **Grey**, and **Silver** hardware finishes.
+- **Clean 16:9 PNG Capture:** Top-right capture action hides all floating chrome and cursor to export clean 16:9 PNGs (including chroma-key transparent exports).
+- **Keyboard Shortcuts:** Press `M` to toggle the floating control dock and `1`–`9` to jump between scenes in the active theme.
 
-## Tech Stack & Build
+## Tech Stack & Local Development
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS
-- **Authoring & Deployment:** Built in Google AI Studio and deployed on Vercel
+- **Frontend:** React 19, TypeScript 7, Vite 8, Tailwind CSS 4, `lucide-react`
+- **Deployment:** Vercel SPA
+
+```bash
+npm install --legacy-peer-deps
+npm run dev       # http://localhost:3000
+npm run lint      # tsc --noEmit
+npm run build     # production build in dist/
+```
+
+See [AGENTS.md](./AGENTS.md) for project guardrails, design tokens, accessibility standards, and iframe/external-link rules.
