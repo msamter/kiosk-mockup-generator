@@ -41,17 +41,24 @@ let lastAppliedBottomOffset = -1;
 function applyViewportCssVars(metrics: VisibleViewportMetrics): void {
   if (typeof document === 'undefined') return;
   const rootStyle = document.documentElement.style;
+  let changed = false;
   if (metrics.top !== lastAppliedTop) {
     lastAppliedTop = metrics.top;
     rootStyle.setProperty('--app-viewport-top', `${metrics.top}px`);
+    changed = true;
   }
   if (metrics.height !== lastAppliedHeight) {
     lastAppliedHeight = metrics.height;
     rootStyle.setProperty('--app-viewport-height', `${metrics.height}px`);
+    changed = true;
   }
   if (metrics.bottomOffset !== lastAppliedBottomOffset) {
     lastAppliedBottomOffset = metrics.bottomOffset;
     rootStyle.setProperty('--app-viewport-bottom-offset', `${metrics.bottomOffset}px`);
+    changed = true;
+  }
+  if (changed && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('studio-dock-metrics'));
   }
 }
 

@@ -168,7 +168,7 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
         tabIndex={-1}
         style={{
           bottom:
-            'max(calc(88px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 84px) + 16px))',
+            'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 12px))',
         }}
         onDragOver={(event) => {
           event.preventDefault();

@@ -59,8 +59,9 @@ interface LiveActionSceneConfig {
 const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
   'live-oak': {
     imageUrl: liveActionOakImg,
-    alt: 'Sunlit natural light-oak desk corner with a smartphone and soft-focus ceramic planter',
-    fallbackGradient: 'linear-gradient(145deg, #cbb79d 0%, #9f8a70 100%)',
+    alt: 'Monochrome sunlit oak desk corner with a smartphone and soft-focus ceramic planter',
+    fallbackGradient: 'linear-gradient(145deg, #c2c4c7 0%, #94969a 100%)',
+    imageFilter: 'grayscale(1) contrast(1.08) brightness(0.96)',
     embeddedScreens: [
       {
         frame: 1,
@@ -78,8 +79,9 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
   },
   'live-stand': {
     imageUrl: liveActionStandImg,
-    alt: 'Sunlit studio desk with a travertine marble stand holding a silver smartphone',
-    fallbackGradient: 'linear-gradient(145deg, #dfd4c2 0%, #b7a892 100%)',
+    alt: 'Monochrome sunlit studio desk with a travertine marble stand holding a silver smartphone',
+    fallbackGradient: 'linear-gradient(145deg, #d6d7da 0%, #aeb0b4 100%)',
+    imageFilter: 'grayscale(1) contrast(1.06) brightness(0.98)',
     embeddedScreens: [
       {
         frame: 1,
@@ -97,8 +99,9 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
   },
   'live-audio': {
     imageUrl: liveActionAudioImg,
-    alt: 'Overhead flat-lay of weathered dark walnut wood with matte white wireless earbuds',
-    fallbackGradient: 'linear-gradient(145deg, #4b392b 0%, #261b13 100%)',
+    alt: 'Monochrome overhead flat-lay of dark wood with matte white wireless earbuds',
+    fallbackGradient: 'linear-gradient(145deg, #3b3d40 0%, #1d1e20 100%)',
+    imageFilter: 'grayscale(1) contrast(1.08) brightness(0.96)',
     composedPhones: [
       {
         frame: 1,
@@ -107,7 +110,7 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
         scale: 0.72,
         rotateDeg: 0,
         shadowFilter:
-          'drop-shadow(16px 24px 32px rgba(8, 5, 3, 0.56)) drop-shadow(4px 7px 12px rgba(8, 5, 3, 0.36))',
+          'drop-shadow(16px 24px 32px rgba(8, 8, 10, 0.56)) drop-shadow(4px 7px 12px rgba(8, 8, 10, 0.36))',
       },
     ],
   },

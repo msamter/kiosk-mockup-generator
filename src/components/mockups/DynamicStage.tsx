@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { FrameOverride } from '../../types/assets';
 import { BezelFinishId, DynamicSceneId } from '../../types/studio';
+import { computeStudioLighting } from '../../utils/studioLighting';
 import { SmartphoneMockup } from './SmartphoneMockup';
 
 interface DynamicPhoneItem {
@@ -142,6 +143,23 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
   }) => {
     const config = DYNAMIC_SCENE_CONFIGS[scene];
     const palette = EXTRUSION_FINISH_STYLES[bezelFinish];
+    const overlayRadius = showBezel ? '50px' : '32px';
+
+    // Memoize per-frame HDRI lighting rigs so static 3D scenes incur zero per-frame computation
+    const itemLights = useMemo(
+      () =>
+        config.items.map((item) =>
+          computeStudioLighting(
+            { x: item.rotateX, y: item.rotateY, z: item.rotateZ },
+            bezelFinish,
+            backgroundTone,
+            isTransparentBackdrop
+          )
+        ),
+      [config.items, bezelFinish, backgroundTone, isTransparentBackdrop]
+    );
+
+    const stageGlow = itemLights[0]?.ambientStageGlow ?? 'none';
 
     return (
       <div
@@ -151,8 +169,18 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
         }}
         className="relative flex items-center justify-center w-[1560px] h-[1160px] select-none"
       >
-        {config.items.map((item) => {
+        {/* Subtle studio cyclorama overhead/rim softbox dome glow (omitted on transparent backdrop) */}
+        {!isTransparentBackdrop && stageGlow !== 'none' && (
+          <div
+            aria-hidden="true"
+            style={{ background: stageGlow }}
+            className="pointer-events-none absolute inset-0"
+          />
+        )}
+
+        {config.items.map((item, itemIdx) => {
           const itemScale = item.scale ?? 1;
+          const lighting = itemLights[itemIdx];
           const transformStr = `translate(-50%, -50%) translate3d(${item.x}px, ${item.y}px, 0px) scale(${itemScale}) rotateZ(${item.rotateZ}deg) rotateX(${item.rotateX}deg) rotateY(${item.rotateY}deg)`;
 
           return (
@@ -168,26 +196,35 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
               }}
               className="transition-transform duration-300 ease-out"
             >
-              {/* True 3D metallic chassis extrusion slices */}
+              {/* True 3D metallic chassis extrusion slices with HDRI chamfer reflection */}
               {showBezel &&
-                EXTRUSION_DEPTHS.map((depth, sliceIdx) => (
-                  <div
-                    key={`slice-${depth}`}
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: '56px',
-                      background: palette.extrusionBg,
-                      boxShadow:
-                        sliceIdx === EXTRUSION_DEPTHS.length - 1 && !(isTransparentBackdrop && isCapturing)
-                          ? `inset 0 0 0 1px ${palette.extrusionEdge}, 0 38px 68px rgba(0, 0, 0, 0.34)`
-                          : `inset 0 0 0 1px ${palette.extrusionEdge}`,
-                      transform: `translateZ(${depth}px)`,
-                      pointerEvents: 'none',
-                    }}
-                  />
-                ))}
+                EXTRUSION_DEPTHS.map((depth, sliceIdx) => {
+                  const isOuterSlice = sliceIdx === 0 || sliceIdx === EXTRUSION_DEPTHS.length - 1;
+                  const edgeColor = isOuterSlice
+                    ? lighting.extrusionEdgeHighlight
+                    : palette.extrusionEdge;
+                  return (
+                    <div
+                      key={`slice-${depth}`}
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: '50px',
+                        background: isOuterSlice
+                          ? `${lighting.chamferReflectionBackground}, ${palette.extrusionBg}`
+                          : palette.extrusionBg,
+                        boxShadow:
+                          sliceIdx === EXTRUSION_DEPTHS.length - 1 &&
+                          !(isTransparentBackdrop && isCapturing)
+                            ? `inset 0 0 0 1px ${edgeColor}, ${lighting.castShadow}`
+                            : `inset 0 0 0 1px ${edgeColor}`,
+                        transform: `translateZ(${depth}px)`,
+                        pointerEvents: 'none',
+                      }}
+                    />
+                  );
+                })}
 
               <div style={{ transform: 'translateZ(0px)' }} className="relative">
                 <SmartphoneMockup
@@ -207,6 +244,17 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
                   onToggleOverrideFit={onToggleOverrideFit}
                   onClearOverride={onClearOverride}
                   onOpenAssetTray={onOpenAssetTray}
+                />
+
+                {/* Angle-accurate HDRI sapphire glass softbox reflection + metallic bezel lip rim */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    borderRadius: overlayRadius,
+                    background: lighting.frontGlassBackground,
+                    boxShadow: showBezel ? lighting.frontBezelRimShadow : undefined,
+                  }}
+                  className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
                 />
               </div>
             </div>

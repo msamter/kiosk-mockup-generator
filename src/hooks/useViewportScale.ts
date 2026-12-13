@@ -25,6 +25,7 @@ interface SceneLockupConfig {
   mobileMarginY: number;
   desktopMarginX?: number;
   desktopMarginY?: number;
+  fitMode?: 'contain' | 'cover';
 }
 
 export interface ResponsiveGridLayout {
@@ -70,6 +71,15 @@ const SCENE_LOCKUPS: Record<StudioPageId, SceneLockupConfig> = {
   8: { width: 1684, height: 1648, mobileMarginX: 24, mobileMarginY: 120 },
   12: { width: 2656, height: 1680, mobileMarginX: 24, mobileMarginY: 120 },
   16: { width: 3552, height: 1680, mobileMarginX: 24, mobileMarginY: 120 },
+  20: {
+    width: 4160,
+    height: 2340,
+    mobileMarginX: 0,
+    mobileMarginY: 0,
+    desktopMarginX: 0,
+    desktopMarginY: 0,
+    fitMode: 'cover',
+  },
   peek: {
     width: 1120,
     height: 980,
@@ -124,18 +134,37 @@ const SCENE_LOCKUPS: Record<StudioPageId, SceneLockupConfig> = {
     desktopMarginX: 0,
     desktopMarginY: 0,
   },
+  'masonry-10': {
+    width: 3120,
+    height: 1120,
+    mobileMarginX: 0,
+    mobileMarginY: 0,
+    desktopMarginX: 0,
+    desktopMarginY: 0,
+  },
   duo: { width: 1040, height: 960, mobileMarginX: 32, mobileMarginY: 128 },
   fan: { width: 1440, height: 1040, mobileMarginX: 28, mobileMarginY: 124 },
   slant: { width: 1260, height: 1060, mobileMarginX: 28, mobileMarginY: 124 },
   sway: { width: 1660, height: 1100, mobileMarginX: 28, mobileMarginY: 120 },
   'sway-5': { width: 2040, height: 1120, mobileMarginX: 26, mobileMarginY: 120 },
   'sway-6': { width: 2420, height: 1140, mobileMarginX: 24, mobileMarginY: 120 },
+  'sway-8': { width: 3180, height: 1160, mobileMarginX: 24, mobileMarginY: 120 },
   'wave-2': { width: 960, height: 1020, mobileMarginX: 32, mobileMarginY: 128 },
   'wave-3': { width: 1440, height: 1040, mobileMarginX: 28, mobileMarginY: 124 },
   wave: { width: 1860, height: 1040, mobileMarginX: 28, mobileMarginY: 120 },
   'wave-6': { width: 2860, height: 1120, mobileMarginX: 24, mobileMarginY: 120 },
   'wave-8': { width: 1900, height: 1880, mobileMarginX: 24, mobileMarginY: 120 },
   'wave-12': { width: 2820, height: 1880, mobileMarginX: 24, mobileMarginY: 120 },
+  'wave-16': { width: 3740, height: 1880, mobileMarginX: 24, mobileMarginY: 120 },
+  'wave-20': {
+    width: 4040,
+    height: 2240,
+    mobileMarginX: 0,
+    mobileMarginY: 0,
+    desktopMarginX: 0,
+    desktopMarginY: 0,
+    fitMode: 'cover',
+  },
   'dynamic-1': { width: 640, height: 960, mobileMarginX: 28, mobileMarginY: 128 },
   'dynamic-3': { width: 920, height: 1140, mobileMarginX: 26, mobileMarginY: 124 },
   'dynamic-4': { width: 1000, height: 1080, mobileMarginX: 26, mobileMarginY: 124 },
@@ -156,11 +185,9 @@ const SCENE_LOCKUPS: Record<StudioPageId, SceneLockupConfig> = {
   'tablet-pair': { width: 1740, height: 880, mobileMarginX: 26, mobileMarginY: 124 },
   'watch-1': { width: 640, height: 840, mobileMarginX: 32, mobileMarginY: 128 },
   'watch-3': { width: 1420, height: 680, mobileMarginX: 28, mobileMarginY: 124 },
-  'watch-4': { width: 1740, height: 640, mobileMarginX: 26, mobileMarginY: 124 },
   'watch-6': { width: 1310, height: 850, mobileMarginX: 28, mobileMarginY: 124 },
   'apple-watch-1': { width: 620, height: 840, mobileMarginX: 32, mobileMarginY: 128 },
   'apple-watch-3': { width: 1280, height: 670, mobileMarginX: 28, mobileMarginY: 124 },
-  'apple-watch-4': { width: 1560, height: 640, mobileMarginX: 26, mobileMarginY: 124 },
   'apple-watch-6': { width: 1180, height: 880, mobileMarginX: 28, mobileMarginY: 124 },
   'live-oak': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-stand': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
@@ -170,6 +197,8 @@ const SCENE_LOCKUPS: Record<StudioPageId, SceneLockupConfig> = {
   'live-draped': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-table': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-grip': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
+  'freefall-pixel-11-pro': { width: 920, height: 960, mobileMarginX: 28, mobileMarginY: 140 },
+  'freefall-iphone-18-pro': { width: 920, height: 960, mobileMarginX: 28, mobileMarginY: 140 },
 };
 
 function chunkBalancedRows<T>(items: readonly T[], maxCols: number): T[][] {
@@ -237,7 +266,7 @@ function computeMobilePortraitStack(
   availableHeight: number
 ): ViewportStageLayout {
   const layout = CHARISMA_SCENE_LAYOUTS[scene];
-  const items = layout.items;
+  const items = layout.rows && layout.rows.length > 0 ? layout.rows.flat() : layout.items;
   const count = items.length;
 
   let bestScale = 0;
@@ -443,27 +472,126 @@ function computeMobilePortraitHourglass(
   };
 }
 
+function readVisibleWindowDimensions(): { winW: number; winH: number } {
+  if (typeof window === 'undefined') {
+    return { winW: 1440, winH: 900 };
+  }
+
+  const docEl = document.documentElement;
+  const innerW = window.innerWidth || docEl.clientWidth || 1440;
+  const innerH = window.innerHeight || docEl.clientHeight || 900;
+  const clientW = docEl.clientWidth > 0 ? docEl.clientWidth : innerW;
+  const clientH = docEl.clientHeight > 0 ? docEl.clientHeight : innerH;
+  const vv = window.visualViewport;
+  const vvW = vv && vv.width > 0 ? vv.width : innerW;
+  const vvH = vv && vv.height > 0 ? vv.height : innerH;
+
+  return {
+    winW: Math.max(240, Math.round(Math.min(innerW, clientW, vvW))),
+    winH: Math.max(240, Math.round(Math.min(innerH, clientH, vvH))),
+  };
+}
+
+function readSafeStageDimensions(
+  container: HTMLElement | null
+): ViewportMetrics {
+  const { winW, winH } = readVisibleWindowDimensions();
+
+  const defaultTopChrome = winW < 640 ? 60 : 68;
+  const defaultDockTopOffset = winW < 640 ? 80 : 88;
+  const defaultBottomPad = winW < 640 ? 28 : 32;
+
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return {
+      width: winW,
+      height: Math.max(160, winH - defaultTopChrome - (defaultDockTopOffset + defaultBottomPad)),
+      windowWidth: winW,
+      windowHeight: winH,
+    };
+  }
+
+  const rootStyle = window.getComputedStyle(document.documentElement);
+  const measuredDockTopOffset = parseFloat(
+    rootStyle.getPropertyValue('--studio-dock-top-offset')
+  );
+  const viewportTopOffset =
+    parseFloat(rootStyle.getPropertyValue('--app-viewport-top')) || 0;
+  const viewportBottomOffset =
+    parseFloat(rootStyle.getPropertyValue('--app-viewport-bottom-offset')) || 0;
+
+  // Read browser-resolved safe-area-inset-bottom + viewport bottom offset from the dock shell
+  const dockShellEl = document.querySelector<HTMLElement>('[data-studio-dock-shell="true"]');
+  const dockShellBottomPad = dockShellEl
+    ? parseFloat(window.getComputedStyle(dockShellEl).paddingBottom) || 0
+    : viewportBottomOffset;
+  const dockShellBottomGap = dockShellEl
+    ? parseFloat(window.getComputedStyle(dockShellEl).bottom) || (winW < 640 ? 20 : 24)
+    : winW < 640
+      ? 20
+      : 24;
+
+  // Read live dock height directly from DOM so resized docks are never underestimated
+  const dockNavEl = dockShellEl?.querySelector<HTMLElement>('nav, button') ?? null;
+  const directDockTopOffset = dockNavEl
+    ? Math.round(dockNavEl.offsetHeight + dockShellBottomGap + dockShellBottomPad)
+    : 0;
+
+  const effectiveDockTopOffset = Math.max(
+    directDockTopOffset,
+    Number.isFinite(measuredDockTopOffset) && measuredDockTopOffset > 0
+      ? measuredDockTopOffset
+      : defaultDockTopOffset
+  );
+
+  let padX = 0;
+  let computedPadTop = 0;
+  let computedPadBottom = 0;
+  let containerWidth = winW;
+  let containerHeight = winH;
+
+  if (container && container.clientWidth > 0 && container.clientHeight > 0) {
+    const computed = window.getComputedStyle(container);
+    padX = (parseFloat(computed.paddingLeft) || 0) + (parseFloat(computed.paddingRight) || 0);
+    computedPadTop = parseFloat(computed.paddingTop) || 0;
+    computedPadBottom = parseFloat(computed.paddingBottom) || 0;
+    containerWidth = container.clientWidth;
+    containerHeight = container.clientHeight;
+  }
+
+  const topClearance = Math.max(computedPadTop, defaultTopChrome + viewportTopOffset);
+  const bottomClearance = Math.max(
+    computedPadBottom,
+    effectiveDockTopOffset + defaultBottomPad,
+    (winW < 640 ? 112 : 128) + dockShellBottomPad
+  );
+
+  const containerInnerH = Math.round(containerHeight - computedPadTop - computedPadBottom);
+  const viewportSafeH = Math.round(winH - topClearance - bottomClearance);
+
+  const nextWidth = Math.max(200, Math.round(Math.min(containerWidth, winW) - padX));
+  const nextHeight = Math.max(
+    160,
+    container && container.clientHeight > 0
+      ? Math.min(containerInnerH, viewportSafeH)
+      : viewportSafeH
+  );
+
+  return {
+    width: nextWidth,
+    height: nextHeight,
+    windowWidth: winW,
+    windowHeight: winH,
+  };
+}
+
 export function useViewportScale(
   activeScene: StudioPageId,
   stageContainerRef?: RefObject<HTMLElement | null>,
   freeze = false
 ): ViewportStageLayout {
-  const [viewport, setViewport] = useState<ViewportMetrics>(() => {
-    const winW =
-      typeof window !== 'undefined'
-        ? Math.round(window.visualViewport?.width ?? window.innerWidth)
-        : 1440;
-    const winH =
-      typeof window !== 'undefined'
-        ? Math.round(window.visualViewport?.height ?? window.innerHeight)
-        : 900;
-    return {
-      width: winW,
-      height: winH,
-      windowWidth: winW,
-      windowHeight: winH,
-    };
-  });
+  const [viewport, setViewport] = useState<ViewportMetrics>(() =>
+    readSafeStageDimensions(stageContainerRef?.current ?? null)
+  );
 
   useEffect(() => {
     if (freeze) return;
@@ -472,29 +600,14 @@ export function useViewportScale(
     const measure = () => {
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        const winW = Math.round(window.visualViewport?.width ?? window.innerWidth);
-        const winH = Math.round(window.visualViewport?.height ?? window.innerHeight);
-        const container = stageContainerRef?.current;
-        let nextWidth = winW;
-        let nextHeight = winH;
-
-        if (container && container.clientWidth > 0 && container.clientHeight > 0) {
-          const computed = window.getComputedStyle(container);
-          const padX =
-            (parseFloat(computed.paddingLeft) || 0) + (parseFloat(computed.paddingRight) || 0);
-          const padY =
-            (parseFloat(computed.paddingTop) || 0) + (parseFloat(computed.paddingBottom) || 0);
-          nextWidth = Math.max(200, Math.round(container.clientWidth - padX));
-          nextHeight = Math.max(160, Math.round(container.clientHeight - padY));
-        }
-
+        const next = readSafeStageDimensions(stageContainerRef?.current ?? null);
         setViewport((prev) =>
-          prev.width === nextWidth &&
-          prev.height === nextHeight &&
-          prev.windowWidth === winW &&
-          prev.windowHeight === winH
+          prev.width === next.width &&
+          prev.height === next.height &&
+          prev.windowWidth === next.windowWidth &&
+          prev.windowHeight === next.windowHeight
             ? prev
-            : { width: nextWidth, height: nextHeight, windowWidth: winW, windowHeight: winH }
+            : next
         );
       });
     };
@@ -522,7 +635,7 @@ export function useViewportScale(
       window.removeEventListener('studio-dock-metrics', measure);
       window.visualViewport?.removeEventListener('resize', measure);
     };
-  }, [stageContainerRef, freeze]);
+  }, [stageContainerRef, freeze, activeScene]);
 
   return useMemo(() => {
     const isPortraitMobile =
@@ -530,14 +643,10 @@ export function useViewportScale(
       viewport.windowHeight >= viewport.windowWidth;
 
     if (isPortraitMobile) {
-      const isMobileOverlay = viewport.windowWidth < 640;
       const availableWidth = Math.max(220, viewport.width - MOBILE_STAGE_MARGIN_X);
-      const availableHeight = Math.max(
-        200,
-        viewport.height - (isMobileOverlay ? 120 : MOBILE_STAGE_MARGIN_Y)
-      );
+      const availableHeight = Math.max(160, viewport.height - MOBILE_STAGE_MARGIN_Y);
 
-      if (isGridScene(activeScene)) {
+      if (isGridScene(activeScene) && activeScene !== 20) {
         return computeMobilePortraitGrid(activeScene, availableWidth, availableHeight);
       }
 
@@ -545,7 +654,7 @@ export function useViewportScale(
         return computeMobilePortraitStack(activeScene, availableWidth, availableHeight);
       }
 
-      if (isWaveScene(activeScene)) {
+      if (isWaveScene(activeScene) && activeScene !== 'wave-20') {
         return computeMobilePortraitWave(activeScene, availableWidth, availableHeight);
       }
 
@@ -564,19 +673,30 @@ export function useViewportScale(
       : isTablet && baseDesktopMarginX > 0
         ? Math.min(baseDesktopMarginX, 48)
         : baseDesktopMarginX;
-    // On tablet/desktop, <main> sits in a flex column above the taskbar with top/bottom
-    // padding; this extra vertical margin keeps rounded bezels and drop shadows clear of edges.
+    // viewport.height already subtracts top controls, actual bottom dock top-offset,
+    // and env(safe-area-inset-bottom); marginY reserves extra breathing room for bezels & shadows.
     const marginY =
-      (isMobile ? lockup.mobileMarginY : baseDesktopMarginY) === 0
+      lockup.fitMode === 'cover'
         ? 0
-        : isMobile
-          ? lockup.mobileMarginY
-          : isTablet
-            ? 44
-            : 48;
-    const availableWidth = Math.max(240, viewport.width - marginX);
-    const availableHeight = Math.max(160, viewport.height - marginY);
-    const rawScale = Math.min(1, availableWidth / lockup.width, availableHeight / lockup.height);
+        : isTablet
+          ? 28
+          : (isMobile ? lockup.mobileMarginY : baseDesktopMarginY) === 0
+            ? 0
+            : isMobile
+              ? 20
+              : 32;
+    const availableWidth =
+      lockup.fitMode === 'cover'
+        ? Math.max(240, viewport.windowWidth)
+        : Math.max(240, viewport.width - marginX);
+    const availableHeight =
+      lockup.fitMode === 'cover'
+        ? Math.max(160, viewport.windowHeight)
+        : Math.max(160, viewport.height - marginY);
+    const rawScale =
+      lockup.fitMode === 'cover'
+        ? Math.min(1, Math.max(availableWidth / lockup.width, availableHeight / lockup.height))
+        : Math.min(1, availableWidth / lockup.width, availableHeight / lockup.height);
     const safeScale = Number.isFinite(rawScale)
       ? Math.round(Math.max(0.1, Math.min(1, rawScale)) * 10000) / 10000
       : 1;

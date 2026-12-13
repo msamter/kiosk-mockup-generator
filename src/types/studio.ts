@@ -1,4 +1,6 @@
 export type BezelFinishId = 'black' | 'grey' | 'silver';
+export type CornerTextSize = 'sm' | 'md' | 'lg';
+export type CornerTextTone = 'auto' | 'light' | 'dark';
 export type StudioThemeId =
   | 'grid'
   | 'angles'
@@ -8,8 +10,9 @@ export type StudioThemeId =
   | 'terminal'
   | 'scribe'
   | 'hourglass'
-  | 'live-action';
-export type GridSceneId = 1 | 2 | 3 | 4 | 6 | 8 | 12 | 16;
+  | 'live-action'
+  | 'freefall';
+export type GridSceneId = 1 | 2 | 3 | 4 | 6 | 8 | 12 | 16 | 20;
 export type AngleSceneId =
   | 'peek'
   | 'offset'
@@ -18,9 +21,18 @@ export type AngleSceneId =
   | 'quad'
   | 'masonry'
   | 'tilt-right'
-  | 'tilt-left';
-export type CharismaSceneId = 'duo' | 'fan' | 'sway' | 'sway-5' | 'sway-6';
-export type WaveSceneId = 'wave-2' | 'wave-3' | 'wave' | 'wave-6' | 'wave-8' | 'wave-12';
+  | 'tilt-left'
+  | 'masonry-10';
+export type CharismaSceneId = 'duo' | 'fan' | 'sway' | 'sway-5' | 'sway-6' | 'sway-8';
+export type WaveSceneId =
+  | 'wave-2'
+  | 'wave-3'
+  | 'wave'
+  | 'wave-6'
+  | 'wave-8'
+  | 'wave-12'
+  | 'wave-16'
+  | 'wave-20';
 export type DynamicSceneId =
   | 'dynamic-1'
   | 'dynamic-3'
@@ -41,11 +53,9 @@ export type ScribeSceneId =
 export type HourglassSceneId =
   | 'watch-1'
   | 'watch-3'
-  | 'watch-4'
   | 'watch-6'
   | 'apple-watch-1'
   | 'apple-watch-3'
-  | 'apple-watch-4'
   | 'apple-watch-6';
 export type LiveActionSceneId =
   | 'live-oak'
@@ -56,6 +66,20 @@ export type LiveActionSceneId =
   | 'live-draped'
   | 'live-table'
   | 'live-grip';
+export type FreefallSceneId = 'freefall-pixel-11-pro' | 'freefall-iphone-18-pro';
+
+export interface FreefallRotation {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export const DEFAULT_FREEFALL_ROTATION: FreefallRotation = {
+  x: 14,
+  y: -26,
+  z: -6,
+};
+
 export type StudioPageId =
   | GridSceneId
   | AngleSceneId
@@ -65,9 +89,10 @@ export type StudioPageId =
   | TerminalSceneId
   | ScribeSceneId
   | HourglassSceneId
-  | LiveActionSceneId;
+  | LiveActionSceneId
+  | FreefallSceneId;
 
-export const GRID_SCENES: readonly GridSceneId[] = [1, 2, 3, 4, 6, 8, 12, 16] as const;
+export const GRID_SCENES: readonly GridSceneId[] = [1, 2, 3, 4, 6, 8, 12, 16, 20] as const;
 export const ANGLE_SCENES: readonly AngleSceneId[] = [
   'peek',
   'offset',
@@ -77,6 +102,7 @@ export const ANGLE_SCENES: readonly AngleSceneId[] = [
   'masonry',
   'tilt-right',
   'tilt-left',
+  'masonry-10',
 ] as const;
 export const CHARISMA_SCENES: readonly CharismaSceneId[] = [
   'duo',
@@ -84,6 +110,7 @@ export const CHARISMA_SCENES: readonly CharismaSceneId[] = [
   'sway',
   'sway-5',
   'sway-6',
+  'sway-8',
 ] as const;
 export const WAVE_SCENES: readonly WaveSceneId[] = [
   'wave-2',
@@ -92,6 +119,8 @@ export const WAVE_SCENES: readonly WaveSceneId[] = [
   'wave-6',
   'wave-8',
   'wave-12',
+  'wave-16',
+  'wave-20',
 ] as const;
 export const DYNAMIC_SCENES: readonly DynamicSceneId[] = [
   'dynamic-1',
@@ -120,11 +149,9 @@ export const SCRIBE_SCENES: readonly ScribeSceneId[] = [
 export const HOURGLASS_SCENES: readonly HourglassSceneId[] = [
   'watch-1',
   'watch-3',
-  'watch-4',
   'watch-6',
   'apple-watch-1',
   'apple-watch-3',
-  'apple-watch-4',
   'apple-watch-6',
 ] as const;
 export const LIVE_ACTION_SCENES: readonly LiveActionSceneId[] = [
@@ -138,6 +165,11 @@ export const LIVE_ACTION_SCENES: readonly LiveActionSceneId[] = [
   'live-oak',
 ] as const;
 
+export const FREEFALL_SCENES: readonly FreefallSceneId[] = [
+  'freefall-pixel-11-pro',
+  'freefall-iphone-18-pro',
+] as const;
+
 export const SCENE_FRAME_COUNTS: readonly StudioPageId[] = [
   ...GRID_SCENES,
   ...ANGLE_SCENES,
@@ -148,6 +180,7 @@ export const SCENE_FRAME_COUNTS: readonly StudioPageId[] = [
   ...SCRIBE_SCENES,
   ...HOURGLASS_SCENES,
   ...LIVE_ACTION_SCENES,
+  ...FREEFALL_SCENES,
 ] as const;
 
 export const THEME_SCENES: Record<StudioThemeId, readonly StudioPageId[]> = {
@@ -160,6 +193,7 @@ export const THEME_SCENES: Record<StudioThemeId, readonly StudioPageId[]> = {
   scribe: SCRIBE_SCENES,
   hourglass: HOURGLASS_SCENES,
   'live-action': LIVE_ACTION_SCENES,
+  freefall: FREEFALL_SCENES,
 };
 
 export interface StudioThemeConfig {
@@ -172,26 +206,26 @@ export const STUDIO_THEMES: readonly StudioThemeConfig[] = [
   {
     id: 'grid',
     label: 'Grid',
-    description: '1, 2, 3, 4, 6, 8, 12, 16',
+    description: '1, 2, 3, 4, 6, 8, 12, 16, 20',
   },
   {
     id: 'angles',
     label: 'Angles',
-    description: '8 editorial layouts',
-  },
-  {
-    id: 'charisma',
-    label: 'Stack',
-    description: '5 overlapping layouts',
+    description: '9 editorial layouts',
   },
   {
     id: 'wave',
-    label: 'Wave',
-    description: '6 wave layouts',
+    label: 'Waves',
+    description: '8 wave layouts',
+  },
+  {
+    id: 'charisma',
+    label: 'Stacks',
+    description: '6 overlapping layouts',
   },
   {
     id: 'dynamic',
-    label: 'Dynamic',
+    label: 'Freefall',
     description: '8 3D studio angles',
   },
   {
@@ -207,12 +241,17 @@ export const STUDIO_THEMES: readonly StudioThemeConfig[] = [
   {
     id: 'hourglass',
     label: 'Hourglass',
-    description: '8 smartwatch layouts',
+    description: '6 smartwatch layouts',
   },
   {
     id: 'live-action',
     label: 'Live Action',
     description: '8 photorealistic scenes',
+  },
+  {
+    id: 'freefall',
+    label: 'Dynamic',
+    description: 'Pixel 11 Pro · iPhone 18 Pro',
   },
 ] as const;
 
@@ -224,6 +263,7 @@ const TERMINAL_SCENE_SET = new Set<string>(TERMINAL_SCENES);
 const SCRIBE_SCENE_SET = new Set<string>(SCRIBE_SCENES);
 const HOURGLASS_SCENE_SET = new Set<string>(HOURGLASS_SCENES);
 const LIVE_ACTION_SCENE_SET = new Set<string>(LIVE_ACTION_SCENES);
+const FREEFALL_SCENE_SET = new Set<string>(FREEFALL_SCENES);
 
 export function isAngleScene(scene: StudioPageId): scene is AngleSceneId {
   return typeof scene === 'string' && ANGLE_SCENE_SET.has(scene);
@@ -257,6 +297,10 @@ export function isLiveActionScene(scene: StudioPageId): scene is LiveActionScene
   return typeof scene === 'string' && LIVE_ACTION_SCENE_SET.has(scene);
 }
 
+export function isFreefallScene(scene: StudioPageId): scene is FreefallSceneId {
+  return typeof scene === 'string' && FREEFALL_SCENE_SET.has(scene);
+}
+
 export function isGridScene(scene: StudioPageId): scene is GridSceneId {
   return typeof scene === 'number';
 }
@@ -270,6 +314,7 @@ export function getThemeForScene(scene: StudioPageId): StudioThemeId {
   if (isScribeScene(scene)) return 'scribe';
   if (isHourglassScene(scene)) return 'hourglass';
   if (isLiveActionScene(scene)) return 'live-action';
+  if (isFreefallScene(scene)) return 'freefall';
   return 'grid';
 }
 
@@ -282,25 +327,30 @@ export const SCENE_BUTTON_LABELS: Record<StudioPageId, string> = {
   8: '8',
   12: '12',
   16: '16',
+  20: '20',
   peek: '1',
   offset: '2',
   cascade: '3',
-  quad: '4',
+  quad: '4R',
   masonry: '5',
   'tilt-right': '6R',
   'tilt-left': '6L',
+  'masonry-10': '10',
   duo: '2',
   fan: '3',
   slant: '2L',
   sway: '4',
   'sway-5': '5',
   'sway-6': '6',
+  'sway-8': '8',
   'wave-2': '2',
   'wave-3': '3',
   wave: '4',
   'wave-6': '6',
   'wave-8': '8',
   'wave-12': '12',
+  'wave-16': '16',
+  'wave-20': '20',
   'dynamic-1': '1',
   'dynamic-8': '2',
   'dynamic-14': '3',
@@ -321,11 +371,9 @@ export const SCENE_BUTTON_LABELS: Record<StudioPageId, string> = {
   'tablet-pair': 'Pair',
   'watch-1': '1',
   'watch-3': '3',
-  'watch-4': '4',
   'watch-6': '6',
   'apple-watch-1': '1',
   'apple-watch-3': '3',
-  'apple-watch-4': '4',
   'apple-watch-6': '6',
   'live-grip': '1',
   'live-table': '2',
@@ -335,6 +383,8 @@ export const SCENE_BUTTON_LABELS: Record<StudioPageId, string> = {
   'live-audio': '6',
   'live-stand': '7',
   'live-oak': '8',
+  'freefall-pixel-11-pro': 'Pixel 11 Pro',
+  'freefall-iphone-18-pro': 'iPhone 18 Pro',
 };
 
 export const SCENE_VISIBLE_COUNTS: Record<StudioPageId, number> = {
@@ -346,6 +396,7 @@ export const SCENE_VISIBLE_COUNTS: Record<StudioPageId, number> = {
   8: 8,
   12: 12,
   16: 16,
+  20: 40,
   peek: 1,
   offset: 2,
   cascade: 3,
@@ -353,18 +404,22 @@ export const SCENE_VISIBLE_COUNTS: Record<StudioPageId, number> = {
   masonry: 12,
   'tilt-right': 12,
   'tilt-left': 12,
+  'masonry-10': 24,
   duo: 2,
   fan: 3,
   slant: 2,
   sway: 4,
   'sway-5': 5,
   'sway-6': 6,
+  'sway-8': 8,
   'wave-2': 2,
   'wave-3': 3,
   wave: 4,
   'wave-6': 6,
   'wave-8': 8,
   'wave-12': 12,
+  'wave-16': 16,
+  'wave-20': 40,
   'dynamic-1': 1,
   'dynamic-3': 2,
   'dynamic-4': 2,
@@ -385,11 +440,9 @@ export const SCENE_VISIBLE_COUNTS: Record<StudioPageId, number> = {
   'tablet-pair': 2,
   'watch-1': 1,
   'watch-3': 3,
-  'watch-4': 4,
   'watch-6': 6,
   'apple-watch-1': 1,
   'apple-watch-3': 3,
-  'apple-watch-4': 4,
   'apple-watch-6': 6,
   'live-oak': 1,
   'live-stand': 1,
@@ -399,6 +452,8 @@ export const SCENE_VISIBLE_COUNTS: Record<StudioPageId, number> = {
   'live-draped': 1,
   'live-table': 1,
   'live-grip': 1,
+  'freefall-pixel-11-pro': 1,
+  'freefall-iphone-18-pro': 1,
 };
 
 export interface AngleColumnConfig {
@@ -481,6 +536,21 @@ export const ANGLE_SCENE_LAYOUTS: Record<AngleSceneId, AngleSceneLayoutConfig> =
       { frames: [10, 11, 12], offsetY: 260 },
     ],
   },
+  'masonry-10': {
+    rotateDeg: 0,
+    columnGapClass: 'gap-14',
+    rowGapClass: 'gap-14',
+    columns: [
+      { frames: [1, 2, 3], offsetY: -170 },
+      { frames: [4, 5, 6], offsetY: 110 },
+      { frames: [7, 8, 9], offsetY: -210 },
+      { frames: [10, 11, 12], offsetY: 50 },
+      { frames: [13, 14, 15], offsetY: -150 },
+      { frames: [16, 17, 18], offsetY: 170 },
+      { frames: [19, 20, 21], offsetY: -190 },
+      { frames: [22, 23, 24], offsetY: 90 },
+    ],
+  },
   slant: {
     rotateDeg: -20,
     columnGapClass: 'gap-28',
@@ -550,6 +620,19 @@ export const CHARISMA_SCENE_LAYOUTS: Record<CharismaSceneId, CharismaSceneLayout
       { frame: 4, offsetY: 38, rotateDeg: 5, zIndex: 30 },
       { frame: 5, offsetY: -12, rotateDeg: -2, zIndex: 20 },
       { frame: 6, offsetY: 56, rotateDeg: 9, zIndex: 10 },
+    ],
+  },
+  'sway-8': {
+    itemGapPx: -48,
+    items: [
+      { frame: 1, offsetY: -76, rotateDeg: -7, zIndex: 80 },
+      { frame: 2, offsetY: 14, rotateDeg: 5, zIndex: 70 },
+      { frame: 3, offsetY: -38, rotateDeg: -4, zIndex: 60 },
+      { frame: 4, offsetY: 36, rotateDeg: 5, zIndex: 50 },
+      { frame: 5, offsetY: -22, rotateDeg: -3, zIndex: 40 },
+      { frame: 6, offsetY: 48, rotateDeg: 6, zIndex: 30 },
+      { frame: 7, offsetY: -10, rotateDeg: -3, zIndex: 20 },
+      { frame: 8, offsetY: 60, rotateDeg: 8, zIndex: 10 },
     ],
   },
 };
@@ -629,6 +712,88 @@ export const WAVE_SCENE_LAYOUTS: Record<WaveSceneId, CharismaSceneLayoutConfig> 
         { frame: 10, offsetY: 64, rotateDeg: 0, zIndex: 10 },
         { frame: 11, offsetY: -64, rotateDeg: 0, zIndex: 10 },
         { frame: 12, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+      ],
+    ],
+  },
+  'wave-16': {
+    itemGapPx: 52,
+    rowGapPx: 56,
+    items: [],
+    rows: [
+      [
+        { frame: 1, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 2, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 3, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 4, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 5, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 6, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 7, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 8, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+      ],
+      [
+        { frame: 9, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 10, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 11, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 12, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 13, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 14, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 15, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 16, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+      ],
+    ],
+  },
+  'wave-20': {
+    itemGapPx: 52,
+    rowGapPx: 56,
+    items: [],
+    rows: [
+      [
+        { frame: 1, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 2, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 3, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 4, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 5, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 6, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 7, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 8, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 9, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 10, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+      ],
+      [
+        { frame: 11, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 12, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 13, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 14, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 15, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 16, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 17, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 18, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 19, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 20, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+      ],
+      [
+        { frame: 21, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 22, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 23, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 24, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 25, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 26, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 27, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 28, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 29, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 30, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+      ],
+      [
+        { frame: 31, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 32, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 33, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 34, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 35, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 36, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 37, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 38, offsetY: 64, rotateDeg: 0, zIndex: 10 },
+        { frame: 39, offsetY: -64, rotateDeg: 0, zIndex: 10 },
+        { frame: 40, offsetY: 64, rotateDeg: 0, zIndex: 10 },
       ],
     ],
   },
@@ -849,17 +1014,6 @@ export const HOURGLASS_SCENE_LAYOUTS: Record<HourglassSceneId, HourglassSceneLay
     strapLengthPx: 112,
     frames: [1, 2, 3],
   },
-  'watch-4': {
-    model: 'pixel',
-    containerClass: 'flex flex-row items-center justify-center gap-10',
-    screenWidthPx: 330,
-    screenHeightPx: 330,
-    screenRadiusPx: 9999,
-    bezelPadPx: 16,
-    showStraps: true,
-    strapLengthPx: 102,
-    frames: [1, 2, 3, 4],
-  },
   'watch-6': {
     model: 'pixel',
     containerClass: 'grid grid-cols-[repeat(3,max-content)] gap-8 items-center justify-items-center',
@@ -893,17 +1047,6 @@ export const HOURGLASS_SCENE_LAYOUTS: Record<HourglassSceneId, HourglassSceneLay
     strapLengthPx: 104,
     frames: [1, 2, 3],
   },
-  'apple-watch-4': {
-    model: 'apple',
-    containerClass: 'flex flex-row items-center justify-center gap-10',
-    screenWidthPx: 284,
-    screenHeightPx: 348,
-    screenRadiusPx: 62,
-    bezelPadPx: 15,
-    showStraps: true,
-    strapLengthPx: 94,
-    frames: [1, 2, 3, 4],
-  },
   'apple-watch-6': {
     model: 'apple',
     containerClass: 'grid grid-cols-[repeat(3,max-content)] gap-8 items-center justify-items-center',
@@ -926,6 +1069,12 @@ export const SCENE_FRAME_INDICES: Record<StudioPageId, readonly number[]> = {
   8: [1, 2, 3, 4, 5, 6, 7, 8],
   12: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
   16: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+  20: [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+    31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+  ],
   peek: [1],
   offset: [1, 2],
   cascade: [1, 2, 3],
@@ -933,18 +1082,29 @@ export const SCENE_FRAME_INDICES: Record<StudioPageId, readonly number[]> = {
   masonry: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
   'tilt-right': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
   'tilt-left': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  'masonry-10': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+  ],
   duo: [1, 2],
   fan: [1, 2, 3],
   slant: [1, 2],
   sway: [1, 2, 3, 4],
   'sway-5': [1, 2, 3, 4, 5],
   'sway-6': [1, 2, 3, 4, 5, 6],
+  'sway-8': [1, 2, 3, 4, 5, 6, 7, 8],
   'wave-2': [1, 2],
   'wave-3': [1, 2, 3],
   wave: [1, 2, 3, 4],
   'wave-6': [1, 2, 3, 4, 5, 6],
   'wave-8': [1, 2, 3, 4, 5, 6, 7, 8],
   'wave-12': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  'wave-16': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+  'wave-20': [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+    31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+  ],
   'dynamic-1': [1],
   'dynamic-3': [1, 2],
   'dynamic-4': [1, 2],
@@ -965,11 +1125,9 @@ export const SCENE_FRAME_INDICES: Record<StudioPageId, readonly number[]> = {
   'tablet-pair': [1, 2],
   'watch-1': [1],
   'watch-3': [1, 2, 3],
-  'watch-4': [1, 2, 3, 4],
   'watch-6': [1, 2, 3, 4, 5, 6],
   'apple-watch-1': [1],
   'apple-watch-3': [1, 2, 3],
-  'apple-watch-4': [1, 2, 3, 4],
   'apple-watch-6': [1, 2, 3, 4, 5, 6],
   'live-oak': [1],
   'live-stand': [1],
@@ -979,6 +1137,8 @@ export const SCENE_FRAME_INDICES: Record<StudioPageId, readonly number[]> = {
   'live-draped': [1],
   'live-table': [1],
   'live-grip': [1],
+  'freefall-pixel-11-pro': [1],
+  'freefall-iphone-18-pro': [1],
 };
 
 export const SCENE_STAGE_LABELS: Record<StudioPageId, string> = {
@@ -990,33 +1150,38 @@ export const SCENE_STAGE_LABELS: Record<StudioPageId, string> = {
   8: '8-screen 2 by 4 mobile grid showcase',
   12: '12-screen 2 by 6 mobile grid showcase',
   16: '16-screen 2 by 8 mobile grid showcase',
+  20: 'Grid 20 — 40-screen full-bleed 4 by 10 mobile grid showcase wall',
   peek: 'Angles 1 — single hero bottom-crop showcase',
   offset: 'Angles 2 — 2-screen staggered split showcase',
   cascade: 'Angles 3 — 3-screen descending staircase showcase',
-  quad: 'Angles 4 — 4-screen 26-degree angled showcase',
+  quad: 'Angles 4R — 4-screen 26-degree angled showcase',
   masonry: 'Angles 5 — 4-column staggered showcase wall',
   'tilt-right': 'Angles 6R — 45-degree clockwise brick mosaic',
   'tilt-left': 'Angles 6L — 45-degree counter-clockwise brick mosaic',
-  duo: 'Stack 2 — 2-screen opposing V-fan showcase',
-  fan: 'Stack 3 — 3-screen radiating spread showcase',
+  'masonry-10': 'Angles 10 — 8-column edge-bleed staggered showcase wall',
+  duo: 'Stacks 2 — 2-screen opposing V-fan showcase',
+  fan: 'Stacks 3 — 3-screen radiating spread showcase',
   slant: 'Angles 2L — 2-screen parallel tilted showcase',
-  sway: 'Stack 4 — 4-screen alternating tilt ribbon showcase',
-  'sway-5': 'Stack 5 — 5-screen overlapping alternating tilt ribbon showcase',
-  'sway-6': 'Stack 6 — 6-screen overlapping alternating tilt ribbon showcase',
-  'wave-2': 'Wave 2 — 2-screen staggered high-low wave showcase',
-  'wave-3': 'Wave 3 — 3-screen cresting center-peak wave showcase',
-  wave: 'Wave 4 — 4-screen alternating high-low wave showcase',
-  'wave-6': 'Wave 6 — 6-screen sweeping crest-and-trough wave showcase',
-  'wave-8': 'Wave 8 — 8-screen 2 by 4 alternating wave showcase',
-  'wave-12': 'Wave 12 — 12-screen 2 by 6 alternating wave showcase',
-  'dynamic-1': 'Dynamic 1 — single 3D angled upright smartphone showcase',
-  'dynamic-8': 'Dynamic 2 — single dramatically tilted 3D floating smartphone',
-  'dynamic-14': 'Dynamic 3 — single counter-clockwise 3D angled smartphone showcase',
-  'dynamic-12': 'Dynamic 4 — single low-angle 3/4 floating smartphone showcase',
-  'dynamic-3': 'Dynamic 5 — two counter-tilted overlapping floating smartphones',
-  'dynamic-9': 'Dynamic 6 — two parallel upright 3/4 overlapping smartphones',
-  'dynamic-4': 'Dynamic 7 — two parallel diagonally stepped floating smartphones',
-  'dynamic-5': 'Dynamic 8 — two opposing 3D V-turned floating smartphones',
+  sway: 'Stacks 4 — 4-screen alternating tilt ribbon showcase',
+  'sway-5': 'Stacks 5 — 5-screen overlapping alternating tilt ribbon showcase',
+  'sway-6': 'Stacks 6 — 6-screen overlapping alternating tilt ribbon showcase',
+  'sway-8': 'Stacks 8 — 8-screen overlapping alternating tilt ribbon showcase',
+  'wave-2': 'Waves 2 — 2-screen staggered high-low wave showcase',
+  'wave-3': 'Waves 3 — 3-screen cresting center-peak wave showcase',
+  wave: 'Waves 4 — 4-screen alternating high-low wave showcase',
+  'wave-6': 'Waves 6 — 6-screen sweeping crest-and-trough wave showcase',
+  'wave-8': 'Waves 8 — 8-screen 2 by 4 alternating wave showcase',
+  'wave-12': 'Waves 12 — 12-screen 2 by 6 alternating wave showcase',
+  'wave-16': 'Waves 16 — 16-screen 2 by 8 alternating wave showcase',
+  'wave-20': 'Waves 20 — 40-screen full-bleed 4 by 10 alternating wave showcase wall',
+  'dynamic-1': 'Freefall 1 — single 3D angled upright smartphone showcase',
+  'dynamic-8': 'Freefall 2 — single dramatically tilted 3D floating smartphone',
+  'dynamic-14': 'Freefall 3 — single counter-clockwise 3D angled smartphone showcase',
+  'dynamic-12': 'Freefall 4 — single low-angle 3/4 floating smartphone showcase',
+  'dynamic-3': 'Freefall 5 — two counter-tilted overlapping floating smartphones',
+  'dynamic-9': 'Freefall 6 — two parallel upright 3/4 overlapping smartphones',
+  'dynamic-4': 'Freefall 7 — two parallel diagonally stepped floating smartphones',
+  'dynamic-5': 'Freefall 8 — two opposing 3D V-turned floating smartphones',
   desktop: 'Desktop 16:9 studio monitor showcase',
   macbook: 'MacBook 16:10 laptop showcase',
   ultrawide: 'Ultrawide 21:9 panoramic display showcase',
@@ -1029,20 +1194,22 @@ export const SCENE_STAGE_LABELS: Record<StudioPageId, string> = {
   'tablet-pair': 'Mixed-size 13-inch landscape and 8.3-inch mini tablet pair',
   'watch-1': 'Single large Pixel Watch showcase',
   'watch-3': '3 Pixel Watch screens side-by-side showcase',
-  'watch-4': '4 Pixel Watch screens side-by-side showcase',
   'watch-6': '6 Pixel Watch screens close-knit 2 by 3 grid showcase',
   'apple-watch-1': 'Single large Apple Watch showcase',
   'apple-watch-3': '3 Apple Watch screens side-by-side showcase',
-  'apple-watch-4': '4 Apple Watch screens side-by-side showcase',
   'apple-watch-6': '6 Apple Watch screens close-knit 2 by 3 grid showcase',
   'live-grip': 'Live Action 1 — editorial studio silhouette hand gripping upright smartphone',
   'live-table': 'Live Action 2 — angled smartphone on matte charcoal architectural side table',
   'live-tile': 'Live Action 3 — monochrome diagonal smartphone on matte charcoal concrete tiles',
   'live-tufted': 'Live Action 4 — monochrome smartphone resting on plush tufted charcoal velvet cushion',
   'live-draped': 'Live Action 5 — monochrome angled smartphone on sculpted charcoal linen ripples',
-  'live-audio': 'Live Action 6 — upright smartphone paired with wireless earbuds on dark walnut wood',
-  'live-stand': 'Live Action 7 — smartphone cradled in travertine marble desk stand',
-  'live-oak': 'Live Action 8 — angled smartphone on sunlit natural oak table corner',
+  'live-audio': 'Live Action 6 — monochrome upright smartphone paired with wireless earbuds on dark wood',
+  'live-stand': 'Live Action 7 — monochrome smartphone cradled in travertine marble desk stand',
+  'live-oak': 'Live Action 8 — monochrome angled smartphone on sunlit oak table corner',
+  'freefall-pixel-11-pro':
+    'Google Pixel 11 Pro — interactive 3D X, Y, Z rotatable smartphone stage',
+  'freefall-iphone-18-pro':
+    'Apple iPhone 18 Pro — interactive 3D X, Y, Z rotatable smartphone stage',
 };
 
 export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
@@ -1051,9 +1218,10 @@ export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
   3: 'flex flex-row items-center justify-center gap-6',
   4: 'flex flex-row items-center justify-center gap-6',
   6: 'flex flex-row items-center justify-center gap-6',
-  8: 'grid grid-cols-[repeat(4,max-content)] gap-6 items-center justify-items-center',
+  8: 'grid grid-cols-[repeat(4,max-content)] gap-8 items-center justify-items-center',
   12: 'grid grid-cols-[repeat(6,max-content)] gap-12 items-center justify-items-center',
   16: 'grid grid-cols-[repeat(8,max-content)] gap-12 items-center justify-items-center',
+  20: 'grid grid-cols-[repeat(10,max-content)] gap-12 items-center justify-items-center',
   peek: 'flex items-center justify-center',
   offset: 'flex items-center justify-center',
   cascade: 'flex items-center justify-center',
@@ -1061,18 +1229,22 @@ export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
   masonry: 'flex items-center justify-center',
   'tilt-right': 'flex items-center justify-center',
   'tilt-left': 'flex items-center justify-center',
+  'masonry-10': 'flex items-center justify-center',
   duo: 'flex items-center justify-center',
   fan: 'flex items-center justify-center',
   slant: 'flex items-center justify-center',
   sway: 'flex items-center justify-center',
   'sway-5': 'flex items-center justify-center',
   'sway-6': 'flex items-center justify-center',
+  'sway-8': 'flex items-center justify-center',
   'wave-2': 'flex items-center justify-center',
   'wave-3': 'flex items-center justify-center',
   wave: 'flex items-center justify-center',
   'wave-6': 'flex items-center justify-center',
   'wave-8': 'flex items-center justify-center',
   'wave-12': 'flex items-center justify-center',
+  'wave-16': 'flex items-center justify-center',
+  'wave-20': 'flex items-center justify-center',
   'dynamic-1': 'flex items-center justify-center',
   'dynamic-3': 'flex items-center justify-center',
   'dynamic-4': 'flex items-center justify-center',
@@ -1093,11 +1265,9 @@ export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
   'tablet-pair': 'flex items-center justify-center',
   'watch-1': 'flex items-center justify-center',
   'watch-3': 'flex items-center justify-center',
-  'watch-4': 'flex items-center justify-center',
   'watch-6': 'flex items-center justify-center',
   'apple-watch-1': 'flex items-center justify-center',
   'apple-watch-3': 'flex items-center justify-center',
-  'apple-watch-4': 'flex items-center justify-center',
   'apple-watch-6': 'flex items-center justify-center',
   'live-oak': 'flex items-center justify-center',
   'live-stand': 'flex items-center justify-center',
@@ -1107,6 +1277,8 @@ export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
   'live-draped': 'flex items-center justify-center',
   'live-table': 'flex items-center justify-center',
   'live-grip': 'flex items-center justify-center',
+  'freefall-pixel-11-pro': 'flex items-center justify-center',
+  'freefall-iphone-18-pro': 'flex items-center justify-center',
 };
 
 export interface BezelFinishConfig {
@@ -1246,6 +1418,43 @@ export function getStudioBackgroundStyle(tone: number): {
   };
 }
 
+/**
+ * Computes a high-contrast neutral text color for the top-left corner label
+ * that automatically offsets the active studio backdrop tone.
+ */
+export function getAdaptiveCornerTextColor(
+  tone: number,
+  isTransparentBackdrop: boolean,
+  cornerTextTone: CornerTextTone
+): string {
+  if (cornerTextTone === 'light') {
+    return '#FFFFFF';
+  }
+  if (cornerTextTone === 'dark') {
+    return '#0A0A0C';
+  }
+  if (isTransparentBackdrop) {
+    return '#0E0E10';
+  }
+
+  const clampedTone = Math.max(0, Math.min(100, tone));
+  const t = clampedTone / 100;
+  const cornerEdgeVal = lerp(7, 212, t);
+  const s = cornerEdgeVal / 255;
+  const luminance = s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+
+  // WCAG contrast crossover between pure white and pure black occurs at L ≈ 0.1791
+  if (luminance <= 0.1791) {
+    // Dark backdrops (Black -> Charcoal -> dark mid): crisp high-contrast light offset
+    const subtleStep = clampedTone <= 32 ? lerp(255, 234, clampedTone / 32) : lerp(234, 255, (clampedTone - 32) / 22);
+    return neutralRgb(Math.max(232, Math.min(255, subtleStep)));
+  }
+
+  // Light / mid-grey backdrops (Mid Grey -> Silver): crisp high-contrast dark offset
+  const darkStep = lerp(10, 28, Math.max(0, Math.min(1, (clampedTone - 54) / 46)));
+  return neutralRgb(darkStep);
+}
+
 export type DeviceShadowVariant = 'phone' | 'window';
 
 /**
@@ -1256,7 +1465,8 @@ export function getAdaptiveDeviceShadow(
   tone: number,
   bezel: BezelFinishId,
   variant: DeviceShadowVariant = 'phone',
-  suppressShadow = false
+  suppressShadow = false,
+  lightweight = false
 ): string {
   const t = Math.max(0, Math.min(100, tone)) / 100;
 
@@ -1266,19 +1476,22 @@ export function getAdaptiveDeviceShadow(
 
   const hairline =
     variant === 'window'
-      ? `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(t > 0.5 ? 0.14 : 0.13).toFixed(3)})`
+      ? `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(t > 0.5 ? 0.12 : 0.12).toFixed(3)})`
       : bezel === 'black'
-        ? `0 0 0 1px rgba(255, 255, 255, ${(0.085 - t * 0.055).toFixed(3)})`
-        : `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(0.12).toFixed(3)})`;
+        ? `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(t > 0.5 ? 0.1 : 0.095).toFixed(3)})`
+        : `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(t > 0.5 ? 0.11 : 0.14).toFixed(3)})`;
 
-  const deepOpacity = (0.78 - t * 0.46).toFixed(3);
-  const midOpacity = (0.55 - t * 0.34).toFixed(3);
-  const contactOpacity = (0.5 - t * 0.32).toFixed(3);
+  if (lightweight) {
+    const denseOpacity = (0.34 - t * 0.2).toFixed(3);
+    return `${hairline}, 0 8px 18px -6px rgba(0, 0, 0, ${denseOpacity})`;
+  }
+
+  const contactOpacity = (0.38 - t * 0.23).toFixed(3);
+  const liftOpacity = (0.34 - t * 0.21).toFixed(3);
 
   return [
     hairline,
-    `0 12px 28px -8px rgba(0, 0, 0, ${contactOpacity})`,
-    `0 32px 68px -16px rgba(0, 0, 0, ${midOpacity})`,
-    `0 58px 110px -24px rgba(0, 0, 0, ${deepOpacity})`,
+    `0 8px 20px -6px rgba(0, 0, 0, ${contactOpacity})`,
+    `0 22px 46px -14px rgba(0, 0, 0, ${liftOpacity})`,
   ].join(', ');
 }

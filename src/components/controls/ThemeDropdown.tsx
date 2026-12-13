@@ -8,6 +8,7 @@ import {
   Compass,
   LayoutGrid,
   Monitor,
+  Rotate3d,
   Sparkles,
   Tablet,
   Watch,
@@ -19,6 +20,7 @@ interface ThemeDropdownProps {
   activeTheme: StudioThemeId;
   isOpen: boolean;
   isLightSurface: boolean;
+  compactMobile?: boolean;
   onToggleOpen: () => void;
   onClose: () => void;
   onSelectTheme: (theme: StudioThemeId) => void;
@@ -42,13 +44,23 @@ const renderThemeIcon = (themeId: StudioThemeId, className: string) => {
       return <Watch className={className} aria-hidden="true" />;
     case 'live-action':
       return <Camera className={className} aria-hidden="true" />;
+    case 'freefall':
+      return <Rotate3d className={className} aria-hidden="true" />;
     default:
       return <Sparkles className={className} aria-hidden="true" />;
   }
 };
 
 export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
-  ({ activeTheme, isOpen, isLightSurface, onToggleOpen, onClose, onSelectTheme }) => {
+  ({
+    activeTheme,
+    isOpen,
+    isLightSurface,
+    compactMobile = false,
+    onToggleOpen,
+    onClose,
+    onSelectTheme,
+  }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const menuRef = useRef<HTMLDivElement | null>(null);
     const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -172,7 +184,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
 
         const total = STUDIO_THEMES.length;
         const currentIndex = itemRefs.current.findIndex((el) => el === document.activeElement);
-        const isTwoCol = window.innerWidth < 1280;
+        const isTwoCol = window.innerWidth < 1024;
 
         if (event.key === 'Home') {
           event.preventDefault();
@@ -359,18 +371,18 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
         style={
           {
             bottom:
-              'max(calc(80px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 84px) + 12px))',
+              'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 10px))',
             '--styles-menu-left': `${desktopLeftPx}px`,
           } as React.CSSProperties
         }
-        className={`m3-menu-enter origin-bottom xl:origin-bottom-left fixed z-[55] inset-x-0 mx-auto xl:inset-x-auto xl:mx-0 xl:left-[var(--styles-menu-left)] w-[min(94vw,440px)] xl:w-[244px] overflow-hidden rounded-[24px] border backdrop-blur-2xl ${menuSurface}`}
+        className={`m3-menu-enter origin-bottom lg:origin-bottom-left fixed z-[55] inset-x-0 mx-auto lg:inset-x-auto lg:mx-0 lg:left-[var(--styles-menu-left)] w-[min(94vw,440px)] lg:w-[244px] overflow-hidden rounded-[24px] border backdrop-blur-2xl ${menuSurface}`}
       >
         <div
           ref={scrollContainerRef}
           onScroll={handleMenuScroll}
-          className={`max-h-[min(55dvh,var(--studio-dock-available-above,320px),320px)] sm:max-h-[min(60dvh,var(--studio-dock-available-above,340px),340px)] xl:max-h-[min(72dvh,var(--studio-dock-available-above,540px),540px)] overflow-y-auto overscroll-contain no-scrollbar p-2 ${
+          className={`max-h-[min(55dvh,var(--studio-dock-available-above,320px),320px)] lg:max-h-[min(72dvh,var(--studio-dock-available-above,540px),540px)] overflow-y-auto overscroll-contain no-scrollbar p-2 ${
             scrollThumb.visible ? 'pr-4.5' : ''
-          } grid grid-cols-2 gap-1.5 xl:flex xl:flex-col xl:gap-1`}
+          } grid grid-cols-2 gap-1.5 lg:flex lg:flex-col lg:gap-1`}
         >
           {STUDIO_THEMES.map((theme, idx) => {
             const isSelected = activeTheme === theme.id;
@@ -474,29 +486,38 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
           aria-controls="studio-styles-menu"
           aria-label={`Styles: ${activeConfig.label}`}
           title={`Switch style (Current: ${activeConfig.label})`}
-          className={`inline-flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] h-11 px-3.5 text-xs font-semibold tracking-tight whitespace-nowrap shrink-0 m3-spring transition-[background-color,color,transform,box-shadow] duration-200 active:scale-[0.96] studio-focus-ring ${triggerClasses}`}
+          className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] h-11 text-xs font-semibold tracking-tight whitespace-nowrap shrink-0 m3-spring transition-[background-color,color,transform,box-shadow] duration-200 active:scale-[0.96] studio-focus-ring ${
+            compactMobile ? 'w-11' : 'gap-2 px-3.5'
+          } ${triggerClasses}`}
         >
-          {renderThemeIcon(activeConfig.id, 'w-3.5 h-3.5 shrink-0 opacity-90')}
-          <span className="shrink-0 whitespace-nowrap">Styles</span>
-          <span
-            className={`inline-flex items-center h-5 px-2 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 ${
-              isOpen
-                ? isLightSurface
-                  ? 'bg-white/16 text-white'
-                  : 'bg-neutral-950/12 text-neutral-950'
-                : isLightSurface
-                  ? 'bg-black/[0.07] text-neutral-700'
-                  : 'bg-white/[0.11] text-neutral-200'
-            }`}
-          >
-            {activeConfig.label}
-          </span>
-          <ChevronUp
-            className={`w-3.5 h-3.5 shrink-0 opacity-80 m3-spring transition-transform duration-250 ${
-              isOpen ? 'rotate-180' : ''
-            }`}
-            aria-hidden="true"
-          />
+          {renderThemeIcon(
+            activeConfig.id,
+            compactMobile ? 'w-4 h-4 shrink-0' : 'w-3.5 h-3.5 shrink-0 opacity-90'
+          )}
+          {!compactMobile && (
+            <>
+              <span className="shrink-0 whitespace-nowrap">Styles</span>
+              <span
+                className={`inline-flex items-center h-5 px-2 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                  isOpen
+                    ? isLightSurface
+                      ? 'bg-white/16 text-white'
+                      : 'bg-neutral-950/12 text-neutral-950'
+                    : isLightSurface
+                      ? 'bg-black/[0.07] text-neutral-700'
+                      : 'bg-white/[0.11] text-neutral-200'
+                }`}
+              >
+                {activeConfig.label}
+              </span>
+              <ChevronUp
+                className={`w-3.5 h-3.5 shrink-0 opacity-80 m3-spring transition-transform duration-250 ${
+                  isOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </>
+          )}
         </button>
 
         {typeof document !== 'undefined' && menuContent

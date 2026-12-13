@@ -1,19 +1,22 @@
-import React, { lazy, Suspense, useCallback } from 'react';
+import React, { useCallback } from 'react';
 import { FrameOverride } from '../types/assets';
 import {
   ANGLE_SCENE_LAYOUTS,
   BezelFinishId,
   CHARISMA_SCENE_LAYOUTS,
+  FreefallRotation,
   HOURGLASS_SCENE_LAYOUTS,
   isAngleScene,
   isCharismaScene,
   isDynamicScene,
+  isFreefallScene,
   isHourglassScene,
   isLiveActionScene,
   isScribeScene,
   isTerminalScene,
   isWaveScene,
   SCENE_FRAME_INDICES,
+  SCENE_VISIBLE_COUNTS,
   SCRIBE_SCENE_LAYOUTS,
   StudioPageId,
   WAVE_SCENE_LAYOUTS,
@@ -23,26 +26,14 @@ import {
   ResponsiveGridLayout,
   ResponsiveHourglassLayout,
 } from '../hooks/useViewportScale';
+import { AppleWatchMockup } from './mockups/AppleWatchMockup';
+import { DesktopMockup } from './mockups/DesktopMockup';
+import { DynamicStage } from './mockups/DynamicStage';
+import { FreefallStage } from './mockups/FreefallStage';
+import { LiveActionStage } from './mockups/LiveActionStage';
 import { SmartphoneMockup } from './mockups/SmartphoneMockup';
-
-const AppleWatchMockup = lazy(() =>
-  import('./mockups/AppleWatchMockup').then((m) => ({ default: m.AppleWatchMockup }))
-);
-const DesktopMockup = lazy(() =>
-  import('./mockups/DesktopMockup').then((m) => ({ default: m.DesktopMockup }))
-);
-const DynamicStage = lazy(() =>
-  import('./mockups/DynamicStage').then((m) => ({ default: m.DynamicStage }))
-);
-const LiveActionStage = lazy(() =>
-  import('./mockups/LiveActionStage').then((m) => ({ default: m.LiveActionStage }))
-);
-const TabletMockup = lazy(() =>
-  import('./mockups/TabletMockup').then((m) => ({ default: m.TabletMockup }))
-);
-const WatchMockup = lazy(() =>
-  import('./mockups/WatchMockup').then((m) => ({ default: m.WatchMockup }))
-);
+import { TabletMockup } from './mockups/TabletMockup';
+import { WatchMockup } from './mockups/WatchMockup';
 
 interface StageCompositionProps {
   activeScene: StudioPageId;
@@ -63,6 +54,10 @@ interface StageCompositionProps {
   onDropFilesOnFrame: (frameIndex: number, files: File[], rejectedCount: number) => void;
   onToggleOverrideFit: (frameIndex: number) => void;
   onClearOverride: (frameIndex: number) => void;
+  freefallRotation: FreefallRotation;
+  isFreefallInteracting: boolean;
+  onChangeFreefallRotation: (next: FreefallRotation) => void;
+  onFreefallInteractingChange: (active: boolean) => void;
   onOpenAssetTray: () => void;
 }
 
@@ -86,8 +81,14 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
     onDropFilesOnFrame,
     onToggleOverrideFit,
     onClearOverride,
+    freefallRotation,
+    isFreefallInteracting,
+    onChangeFreefallRotation,
+    onFreefallInteractingChange,
     onOpenAssetTray,
   }) => {
+    const isDenseWall = SCENE_VISIBLE_COUNTS[activeScene] >= 8;
+
     const renderPhone = useCallback(
       (frameNum: number) => (
         <SmartphoneMockup
@@ -102,6 +103,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
           reloadNonce={reloadNonce}
           override={frameOverrides[frameNum]}
           isSelected={selectedFrameIndex === frameNum}
+          lightweightShadow={isDenseWall}
           onSelectFrame={onSelectFrame}
           onAssignAssetId={onAssignAssetId}
           onDropFilesOnFrame={onDropFilesOnFrame}
@@ -121,6 +123,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
         reloadNonce,
         frameOverrides,
         selectedFrameIndex,
+        isDenseWall,
         onSelectFrame,
         onAssignAssetId,
         onDropFilesOnFrame,
@@ -216,88 +219,82 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
 
     if (isDynamicScene(activeScene)) {
       return (
-        <Suspense fallback={null}>
-          <DynamicStage
-            key={activeScene}
-            scene={activeScene}
-            showBezel={showBezel}
-            bezelFinish={bezelFinish}
-            backgroundTone={backgroundTone}
-            isTransparentBackdrop={isTransparentBackdrop}
-            isCapturing={isCapturing}
-            customUrl={customUrl}
-            reloadNonce={reloadNonce}
-            frameOverrides={frameOverrides}
-            selectedFrameIndex={selectedFrameIndex}
-            onSelectFrame={onSelectFrame}
-            onAssignAssetId={onAssignAssetId}
-            onDropFilesOnFrame={onDropFilesOnFrame}
-            onToggleOverrideFit={onToggleOverrideFit}
-            onClearOverride={onClearOverride}
-            onOpenAssetTray={onOpenAssetTray}
-          />
-        </Suspense>
+        <DynamicStage
+          key={activeScene}
+          scene={activeScene}
+          showBezel={showBezel}
+          bezelFinish={bezelFinish}
+          backgroundTone={backgroundTone}
+          isTransparentBackdrop={isTransparentBackdrop}
+          isCapturing={isCapturing}
+          customUrl={customUrl}
+          reloadNonce={reloadNonce}
+          frameOverrides={frameOverrides}
+          selectedFrameIndex={selectedFrameIndex}
+          onSelectFrame={onSelectFrame}
+          onAssignAssetId={onAssignAssetId}
+          onDropFilesOnFrame={onDropFilesOnFrame}
+          onToggleOverrideFit={onToggleOverrideFit}
+          onClearOverride={onClearOverride}
+          onOpenAssetTray={onOpenAssetTray}
+        />
       );
     }
 
     if (isTerminalScene(activeScene)) {
       return (
-        <Suspense fallback={null}>
-          <DesktopMockup
-            key={activeScene}
-            formFactor={activeScene}
-            frameIndex={1}
-            showBezel={showBezel}
-            bezelFinish={bezelFinish}
-            backgroundTone={backgroundTone}
-            isTransparentBackdrop={isTransparentBackdrop}
-            isCapturing={isCapturing}
-            customUrl={customUrl}
-            reloadNonce={reloadNonce}
-            override={frameOverrides[1]}
-            isSelected={selectedFrameIndex === 1}
-            onSelectFrame={onSelectFrame}
-            onAssignAssetId={onAssignAssetId}
-            onDropFilesOnFrame={onDropFilesOnFrame}
-            onToggleOverrideFit={onToggleOverrideFit}
-            onClearOverride={onClearOverride}
-            onOpenAssetTray={onOpenAssetTray}
-          />
-        </Suspense>
+        <DesktopMockup
+          key={activeScene}
+          formFactor={activeScene}
+          frameIndex={1}
+          showBezel={showBezel}
+          bezelFinish={bezelFinish}
+          backgroundTone={backgroundTone}
+          isTransparentBackdrop={isTransparentBackdrop}
+          isCapturing={isCapturing}
+          customUrl={customUrl}
+          reloadNonce={reloadNonce}
+          override={frameOverrides[1]}
+          isSelected={selectedFrameIndex === 1}
+          onSelectFrame={onSelectFrame}
+          onAssignAssetId={onAssignAssetId}
+          onDropFilesOnFrame={onDropFilesOnFrame}
+          onToggleOverrideFit={onToggleOverrideFit}
+          onClearOverride={onClearOverride}
+          onOpenAssetTray={onOpenAssetTray}
+        />
       );
     }
 
     if (isScribeScene(activeScene)) {
       const layout = SCRIBE_SCENE_LAYOUTS[activeScene];
       return (
-        <Suspense fallback={null}>
-          <div
-            className={`flex flex-row items-center justify-center transition-[transform,opacity] duration-200 ease-out ${layout.gapClass}`}
-          >
-            {layout.items.map((item) => (
-              <TabletMockup
-                key={`${activeScene}-tablet-${item.frame}`}
-                size={item.size}
-                frameIndex={item.frame}
-                showBezel={showBezel}
-                bezelFinish={bezelFinish}
-                backgroundTone={backgroundTone}
-                isTransparentBackdrop={isTransparentBackdrop}
-                isCapturing={isCapturing}
-                customUrl={customUrl}
-                reloadNonce={reloadNonce}
-                override={frameOverrides[item.frame]}
-                isSelected={selectedFrameIndex === item.frame}
-                onSelectFrame={onSelectFrame}
-                onAssignAssetId={onAssignAssetId}
-                onDropFilesOnFrame={onDropFilesOnFrame}
-                onToggleOverrideFit={onToggleOverrideFit}
-                onClearOverride={onClearOverride}
-                onOpenAssetTray={onOpenAssetTray}
-              />
-            ))}
-          </div>
-        </Suspense>
+        <div
+          className={`flex flex-row items-center justify-center transition-[transform,opacity] duration-200 ease-out ${layout.gapClass}`}
+        >
+          {layout.items.map((item) => (
+            <TabletMockup
+              key={`${activeScene}-tablet-${item.frame}`}
+              size={item.size}
+              frameIndex={item.frame}
+              showBezel={showBezel}
+              bezelFinish={bezelFinish}
+              backgroundTone={backgroundTone}
+              isTransparentBackdrop={isTransparentBackdrop}
+              isCapturing={isCapturing}
+              customUrl={customUrl}
+              reloadNonce={reloadNonce}
+              override={frameOverrides[item.frame]}
+              isSelected={selectedFrameIndex === item.frame}
+              onSelectFrame={onSelectFrame}
+              onAssignAssetId={onAssignAssetId}
+              onDropFilesOnFrame={onDropFilesOnFrame}
+              onToggleOverrideFit={onToggleOverrideFit}
+              onClearOverride={onClearOverride}
+              onOpenAssetTray={onOpenAssetTray}
+            />
+          ))}
+        </div>
       );
     }
 
@@ -359,59 +356,81 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
 
       if (responsiveHourglass) {
         return (
-          <Suspense fallback={null}>
-            <div
-              style={{ rowGap: responsiveHourglass.gapPx }}
-              className="flex flex-col items-center justify-center transition-[transform,opacity] duration-200 ease-out"
-            >
-              {responsiveHourglass.rows.map((rowFrames, rowIdx) => (
-                <div
-                  key={`${activeScene}-watch-row-${rowIdx}`}
-                  style={{ columnGap: responsiveHourglass.gapPx }}
-                  className="flex flex-row items-center justify-center"
-                >
-                  {rowFrames.map(renderWatch)}
-                </div>
-              ))}
-            </div>
-          </Suspense>
+          <div
+            style={{ rowGap: responsiveHourglass.gapPx }}
+            className="flex flex-col items-center justify-center transition-[transform,opacity] duration-200 ease-out"
+          >
+            {responsiveHourglass.rows.map((rowFrames, rowIdx) => (
+              <div
+                key={`${activeScene}-watch-row-${rowIdx}`}
+                style={{ columnGap: responsiveHourglass.gapPx }}
+                className="flex flex-row items-center justify-center"
+              >
+                {rowFrames.map(renderWatch)}
+              </div>
+            ))}
+          </div>
         );
       }
 
       return (
-        <Suspense fallback={null}>
-          <div
-            className={`transition-[transform,opacity] duration-200 ease-out ${layout.containerClass}`}
-          >
-            {layout.frames.map(renderWatch)}
-          </div>
-        </Suspense>
+        <div
+          className={`transition-[transform,opacity] duration-200 ease-out ${layout.containerClass}`}
+        >
+          {layout.frames.map(renderWatch)}
+        </div>
       );
     }
 
     if (isLiveActionScene(activeScene)) {
       return (
-        <Suspense fallback={null}>
-          <LiveActionStage
-            key={activeScene}
-            scene={activeScene}
-            showBezel={showBezel}
-            bezelFinish={bezelFinish}
-            backgroundTone={backgroundTone}
-            isTransparentBackdrop={isTransparentBackdrop}
-            isCapturing={isCapturing}
-            customUrl={customUrl}
-            reloadNonce={reloadNonce}
-            frameOverrides={frameOverrides}
-            selectedFrameIndex={selectedFrameIndex}
-            onSelectFrame={onSelectFrame}
-            onAssignAssetId={onAssignAssetId}
-            onDropFilesOnFrame={onDropFilesOnFrame}
-            onToggleOverrideFit={onToggleOverrideFit}
-            onClearOverride={onClearOverride}
-            onOpenAssetTray={onOpenAssetTray}
-          />
-        </Suspense>
+        <LiveActionStage
+          key={activeScene}
+          scene={activeScene}
+          showBezel={showBezel}
+          bezelFinish={bezelFinish}
+          backgroundTone={backgroundTone}
+          isTransparentBackdrop={isTransparentBackdrop}
+          isCapturing={isCapturing}
+          customUrl={customUrl}
+          reloadNonce={reloadNonce}
+          frameOverrides={frameOverrides}
+          selectedFrameIndex={selectedFrameIndex}
+          onSelectFrame={onSelectFrame}
+          onAssignAssetId={onAssignAssetId}
+          onDropFilesOnFrame={onDropFilesOnFrame}
+          onToggleOverrideFit={onToggleOverrideFit}
+          onClearOverride={onClearOverride}
+          onOpenAssetTray={onOpenAssetTray}
+        />
+      );
+    }
+
+    if (isFreefallScene(activeScene)) {
+      return (
+        <FreefallStage
+          key={activeScene}
+          scene={activeScene}
+          rotation={freefallRotation}
+          isInteracting={isFreefallInteracting}
+          onChangeRotation={onChangeFreefallRotation}
+          onInteractingChange={onFreefallInteractingChange}
+          showBezel={showBezel}
+          bezelFinish={bezelFinish}
+          backgroundTone={backgroundTone}
+          isTransparentBackdrop={isTransparentBackdrop}
+          isCapturing={isCapturing}
+          customUrl={customUrl}
+          reloadNonce={reloadNonce}
+          frameOverrides={frameOverrides}
+          selectedFrameIndex={selectedFrameIndex}
+          onSelectFrame={onSelectFrame}
+          onAssignAssetId={onAssignAssetId}
+          onDropFilesOnFrame={onDropFilesOnFrame}
+          onToggleOverrideFit={onToggleOverrideFit}
+          onClearOverride={onClearOverride}
+          onOpenAssetTray={onOpenAssetTray}
+        />
       );
     }
 

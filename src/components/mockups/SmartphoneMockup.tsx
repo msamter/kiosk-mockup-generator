@@ -34,6 +34,9 @@ interface SmartphoneMockupProps {
   onToggleOverrideFit: (frameIndex: number) => void;
   onClearOverride: (frameIndex: number) => void;
   onOpenAssetTray: () => void;
+  hideSideButtons?: boolean;
+  lightweightShadow?: boolean;
+  frontCutout?: 'island' | 'compact-island' | 'punch-hole';
 }
 
 export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
@@ -54,6 +57,9 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
     onToggleOverrideFit,
     onClearOverride,
     onOpenAssetTray,
+    hideSideButtons = false,
+    lightweightShadow = false,
+    frontCutout = 'island',
   }) => {
     const finish = BEZEL_FINISHES[bezelFinish];
 
@@ -63,9 +69,10 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           backgroundTone,
           bezelFinish,
           showBezel ? 'phone' : 'window',
-          isTransparentBackdrop && isCapturing
+          isTransparentBackdrop && isCapturing,
+          lightweightShadow
         ),
-      [backgroundTone, bezelFinish, showBezel, isTransparentBackdrop, isCapturing]
+      [backgroundTone, bezelFinish, showBezel, isTransparentBackdrop, isCapturing, lightweightShadow]
     );
 
     const effectiveIframeSrc = !override && customUrl ? customUrl : null;
@@ -85,12 +92,19 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
       onDropFilesOnFrame,
     });
 
+    const gridPerfClass =
+      lightweightShadow && !isCapturing
+        ? showBezel
+          ? 'studio-phone-grid-item'
+          : 'studio-phone-grid-item-frameless'
+        : '';
+
     const screenContent = (
       <div
         onClick={() => onSelectFrame(frameIndex)}
         style={{ colorScheme: 'dark', contain: 'layout style paint' }}
-        className={`relative w-[375px] h-[780px] aspect-[375/780] overflow-hidden bg-[#0a0a0c] select-none ${
-          showBezel ? 'rounded-[42px]' : 'rounded-[36px]'
+        className={`studio-screen-surface relative w-[360px] h-[780px] aspect-[9/19.5] overflow-hidden bg-[#0a0a0c] select-none ${
+          showBezel ? 'rounded-[34px]' : 'rounded-[32px]'
         }`}
       >
         {override ? (
@@ -98,8 +112,9 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
             <img
               src={override.objectUrl}
               alt={override.name}
-              width={375}
+              width={360}
               height={780}
+              loading="lazy"
               decoding="async"
               draggable={false}
               className={`w-full h-full ${
@@ -109,7 +124,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
 
             {!isCapturing && (
               <div
-                className={`absolute top-12 right-3.5 z-20 flex items-center gap-1.5 opacity-0 group-hover/phone:opacity-100 focus-within:opacity-100 transition-opacity duration-150 ${
+                className={`absolute top-3.5 right-3.5 z-20 flex items-center gap-1.5 opacity-0 group-hover/phone:opacity-100 focus-within:opacity-100 transition-[opacity,transform] duration-150 ${
                   isSelected ? '[@media(hover:none)]:opacity-100' : ''
                 }`}
               >
@@ -123,7 +138,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                     override.fit === 'cover' ? 'Switch image to fit inside frame' : 'Switch image to fill frame'
                   }
                   title={override.fit === 'cover' ? 'Fit entire image' : 'Fill screen'}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/80 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/95 transition-colors studio-focus-ring"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/80 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/95 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   {override.fit === 'cover' ? (
                     <Minimize2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -139,7 +154,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                   }}
                   aria-label={`Clear frame ${frameIndex}`}
                   title="Clear frame"
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/80 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/95 transition-colors studio-focus-ring"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/80 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/95 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
@@ -152,13 +167,14 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
               key={iframeKey}
               src={effectiveIframeSrc}
               title={`Mobile preview frame ${frameIndex}`}
-              width={375}
+              width={360}
               height={780}
+              loading={lightweightShadow ? 'lazy' : undefined}
               onLoad={handleIframeLoad}
               onError={handleIframeError}
               referrerPolicy="no-referrer"
               style={{ colorScheme: 'dark' }}
-              className="w-[375px] h-[780px] border-0 bg-[#0a0a0c] block"
+              className="w-[360px] h-[780px] border-0 bg-[#0a0a0c] block"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
             />
 
@@ -218,7 +234,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                 </span>
                 <div className="space-y-1">
                   <p className="text-xs font-medium text-neutral-200">
-                    Frame <span className="font-mono-tabular">{frameIndex}</span>
+                    Frame <span className="font-mono-tabular tabular-nums">{frameIndex}</span>
                   </p>
                   <p className="text-[11px] leading-relaxed text-neutral-400 max-w-[190px]">
                     Drop an image here, upload assets, or paste a URL below
@@ -229,32 +245,15 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           </div>
         )}
 
-        {showBezel && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-[11px] left-1/2 -translate-x-1/2 z-30 w-[106px] h-[30px] rounded-full bg-black shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] flex items-center justify-end pr-[10px]"
-          >
-            <span className="w-[10px] h-[10px] rounded-full bg-[#0d1018] ring-1 ring-white/10" />
-          </div>
-        )}
-
         {!isCapturing && isDragOver && (
           <div className="pointer-events-none absolute inset-0 z-40 rounded-[inherit] border-2 border-white/85 bg-black/55 backdrop-blur-[2px] flex items-center justify-center">
-            <span className="px-3.5 py-2 rounded-xl bg-white text-neutral-950 text-xs font-semibold shadow-lg">
+            <span className="px-3.5 py-2 rounded-xl bg-white text-neutral-950 text-xs font-semibold tabular-nums shadow-lg">
               Drop into Frame {frameIndex}
             </span>
           </div>
         )}
       </div>
     );
-
-    const isLightSurface = isTransparentBackdrop || backgroundTone >= 52;
-    const selectionRingClass =
-      !isCapturing && isSelected
-        ? isLightSurface
-          ? 'ring-2 ring-neutral-900/45 ring-offset-2 ring-offset-transparent'
-          : 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent'
-        : '';
 
     if (!showBezel) {
       return (
@@ -265,7 +264,9 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           style={{
             boxShadow: deviceShadow || undefined,
           }}
-          className={`group/phone relative rounded-[36px] shrink-0 transition-shadow duration-200 ${selectionRingClass}`}
+          className={`group/phone relative rounded-[32px] ring-1 ring-black/10 shrink-0 ${gridPerfClass} ${
+            !isCapturing && isSelected ? 'ring-2 ring-white/45 ring-offset-2 ring-offset-transparent' : ''
+          }`}
         >
           {screenContent}
         </div>
@@ -277,66 +278,99 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className="group/phone relative shrink-0"
+        className={`group/phone relative shrink-0 ${gridPerfClass}`}
       >
-        {/* Left hardware buttons: silent switch + volume up/down */}
-        <span
-          aria-hidden="true"
-          style={{
-            background: finish.buttonColor,
-            boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
-          }}
-          className="pointer-events-none absolute -left-[3px] top-[128px] w-[3px] h-[28px] rounded-l-[2px]"
-        />
-        <span
-          aria-hidden="true"
-          style={{
-            background: finish.buttonColor,
-            boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
-          }}
-          className="pointer-events-none absolute -left-[3px] top-[174px] w-[3px] h-[54px] rounded-l-[2px]"
-        />
-        <span
-          aria-hidden="true"
-          style={{
-            background: finish.buttonColor,
-            boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
-          }}
-          className="pointer-events-none absolute -left-[3px] top-[242px] w-[3px] h-[54px] rounded-l-[2px]"
-        />
+        {!hideSideButtons && (
+          <>
+            {/* Left hardware buttons: action + volume up/down */}
+            <span
+              aria-hidden="true"
+              style={{
+                background: finish.buttonColor,
+                boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
+              }}
+              className="pointer-events-none absolute -left-[3px] top-[128px] w-[3px] h-[28px] rounded-l-[2px]"
+            />
+            <span
+              aria-hidden="true"
+              style={{
+                background: finish.buttonColor,
+                boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
+              }}
+              className="pointer-events-none absolute -left-[3px] top-[174px] w-[3px] h-[54px] rounded-l-[2px]"
+            />
+            <span
+              aria-hidden="true"
+              style={{
+                background: finish.buttonColor,
+                boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
+              }}
+              className="pointer-events-none absolute -left-[3px] top-[242px] w-[3px] h-[54px] rounded-l-[2px]"
+            />
 
-        {/* Right hardware button: power */}
-        <span
-          aria-hidden="true"
-          style={{
-            background: finish.buttonColor,
-            boxShadow: `inset -1px 0 0 ${finish.buttonHighlight}`,
-          }}
-          className="pointer-events-none absolute -right-[3px] top-[204px] w-[3px] h-[78px] rounded-r-[2px]"
-        />
+            {/* Right hardware button: power */}
+            <span
+              aria-hidden="true"
+              style={{
+                background: finish.buttonColor,
+                boxShadow: `inset -1px 0 0 ${finish.buttonHighlight}`,
+              }}
+              className="pointer-events-none absolute -right-[3px] top-[204px] w-[3px] h-[78px] rounded-r-[2px]"
+            />
+          </>
+        )}
 
-        {/* Outer metallic chassis */}
+        {/* Outer metallic chassis (384x822 hardware silhouette with crisp rim highlight) */}
         <div
           style={{
             background: finish.chassisGradient,
             boxShadow: deviceShadow || undefined,
             padding: '4px',
           }}
-          className={`relative rounded-[54px] transition-shadow duration-200 ${selectionRingClass}`}
+          className={`relative rounded-[50px] ring-1 ring-black/10 ${
+            !isCapturing && isSelected ? 'ring-2 ring-white/50 ring-offset-2 ring-offset-transparent' : ''
+          }`}
         >
-          {/* Inner glossy black bezel */}
+          {/* Inner glossy black bezel with dedicated non-overlapping top hardware cutout header */}
           <div
             style={{
               boxShadow: `inset 0 0 0 1px ${finish.rimHighlight}`,
             }}
-            className="relative rounded-[50px] bg-[#060607] p-[9px]"
+            className="relative flex flex-col rounded-[46px] bg-[#060607] px-[8px] pt-[5px] pb-[8px]"
           >
-            {/* Top earpiece speaker micro-slot */}
-            <span
+            {/* Compact top speaker & camera cutout header — sits cleanly above the 9:19.5 screen so it never overlaps content */}
+            <div
               aria-hidden="true"
-              style={{ backgroundColor: finish.speakerColor }}
-              className="pointer-events-none absolute top-[4px] left-1/2 -translate-x-1/2 w-[52px] h-[3px] rounded-full opacity-80"
-            />
+              className="pointer-events-none relative flex items-center justify-center h-[21px] shrink-0"
+            >
+              {frontCutout === 'punch-hole' ? (
+                <div className="flex items-center justify-center gap-2.5">
+                  <span
+                    style={{ backgroundColor: finish.speakerColor }}
+                    className="w-[38px] h-[2.5px] rounded-full opacity-85"
+                  />
+                  <span className="w-[10px] h-[10px] rounded-full bg-[#040507] ring-1 ring-white/12 shadow-[inset_0_1px_2px_rgba(0,0,0,0.95)] flex items-center justify-center">
+                    <span className="w-[5px] h-[5px] rounded-full bg-[radial-gradient(circle_at_35%_32%,#2e3b5c_0%,#0b0f18_60%,#020305_100%)]" />
+                  </span>
+                </div>
+              ) : frontCutout === 'compact-island' ? (
+                <div className="w-[74px] h-[14px] rounded-full bg-[#0d0d10] ring-1 ring-white/[0.08] flex items-center justify-between px-[7px]">
+                  <span className="w-[24px] h-[2.5px] rounded-full bg-white/[0.12]" />
+                  <span className="w-[7.5px] h-[7.5px] rounded-full bg-[radial-gradient(circle_at_35%_32%,#283452_0%,#0a0d16_62%,#030406_100%)] ring-1 ring-white/15" />
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-2">
+                  <span
+                    style={{ backgroundColor: finish.speakerColor }}
+                    className="w-[44px] h-[3px] rounded-full ring-1 ring-white/[0.06] opacity-90"
+                  />
+                  <span className="w-[8.5px] h-[8.5px] rounded-full bg-[#090c14] ring-1 ring-white/12 flex items-center justify-center">
+                    <span className="w-[4px] h-[4px] rounded-full bg-[radial-gradient(circle_at_35%_32%,#2d3a58_0%,#090c14_70%)]" />
+                  </span>
+                </div>
+              )}
+            </div>
+
             {screenContent}
           </div>
         </div>

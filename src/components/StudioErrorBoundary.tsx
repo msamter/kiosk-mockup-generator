@@ -39,6 +39,11 @@ export class StudioErrorBoundary extends React.Component<
   }
 
   private handleReloadStage = () => {
+    const msg = this.state.errorMessage ?? '';
+    if (/dynamically imported module|Loading chunk|ChunkLoadError/i.test(msg)) {
+      window.location.reload();
+      return;
+    }
     this.setState((prev) => ({
       hasError: false,
       errorMessage: null,

@@ -1,7 +1,13 @@
 export type CaptureAspectRatio = '16:9';
 
 export type CaptureOutcome =
-  | { status: 'saved'; filename: string; aspectRatio: CaptureAspectRatio }
+  | {
+      status: 'saved';
+      filename: string;
+      aspectRatio: CaptureAspectRatio;
+      width: number;
+      height: number;
+    }
   | { status: 'cancelled' }
   | { status: 'unsupported'; reason: string }
   | { status: 'error'; reason: string };
@@ -20,6 +26,15 @@ interface CaptureStageOptions {
 }
 
 const METADATA_TIMEOUT_MS = 6000;
+const MIN_CAPTURE_RESOLUTION_MULTIPLIER = 2;
+const MAX_CAPTURE_DPR = 3;
+const MAX_EXPORT_WIDTH = 7680;
+const MAX_EXPORT_HEIGHT = 4320;
+
+function getCaptureBackingScale(): number {
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  return Math.min(Math.max(dpr, MIN_CAPTURE_RESOLUTION_MULTIPLIER), MAX_CAPTURE_DPR);
+}
 
 function waitAnimationFrame(): Promise<void> {
   return new Promise((resolve) => {
@@ -166,6 +181,8 @@ function applyExteriorTransparentKey(
   }
 
   const decontaminate = (idx: number) => {
+    if (state[idx] === 3) return;
+    state[idx] = 3;
     const p = idx * 4;
     const r = data[p];
     const g = data[p + 1];
@@ -211,7 +228,8 @@ function frameCanvasToAspectRatio(
   sourceCanvas: HTMLCanvasElement,
   transparentBackground: boolean,
   backdropEdgeColor: string,
-  contentBounds?: { widthRatio: number; heightRatio: number } | null
+  contentBounds?: { widthRatio: number; heightRatio: number } | null,
+  resolutionMultiplier = getCaptureBackingScale()
 ): HTMLCanvasElement {
   const srcW = sourceCanvas.width;
   const srcH = sourceCanvas.height;
@@ -221,52 +239,75 @@ function frameCanvasToAspectRatio(
   const targetRatio = 16 / 9;
   const srcRatio = srcW / srcH;
 
+  let baseW: number;
+  let baseH: number;
+
   if (Math.abs(srcRatio - targetRatio) < 0.002) {
+    baseW = srcW;
+    baseH = srcH;
+  } else {
+    const contentW = contentBounds ? srcW * contentBounds.widthRatio : srcW * 0.78;
+    const contentH = contentBounds ? srcH * contentBounds.heightRatio : srcH * 0.78;
+    const safePad = Math.round(Math.min(srcW, srcH) * 0.05);
+
+    if (srcRatio > targetRatio) {
+      const croppedW = Math.round(srcH * targetRatio);
+      if (croppedW >= contentW + safePad * 2) {
+        baseW = croppedW;
+        baseH = srcH;
+      } else {
+        baseW = srcW;
+        baseH = Math.round(srcW / targetRatio);
+      }
+    } else {
+      const croppedH = Math.round(srcW / targetRatio);
+      if (croppedH >= contentH + safePad * 2) {
+        baseW = srcW;
+        baseH = croppedH;
+      } else {
+        baseH = srcH;
+        baseW = Math.round(srcH * targetRatio);
+      }
+    }
+  }
+
+  // Clamp multiplier to keep exported canvas within safe 8K browser memory limits
+  const maxSafeMultiplier = Math.min(
+    resolutionMultiplier,
+    MAX_EXPORT_WIDTH / Math.max(1, baseW),
+    MAX_EXPORT_HEIGHT / Math.max(1, baseH)
+  );
+  const scale = Number.isFinite(maxSafeMultiplier) && maxSafeMultiplier > 1 ? maxSafeMultiplier : 1;
+
+  if (baseW === srcW && baseH === srcH && scale === 1) {
     return sourceCanvas;
   }
 
-  const contentW = contentBounds ? srcW * contentBounds.widthRatio : srcW * 0.78;
-  const contentH = contentBounds ? srcH * contentBounds.heightRatio : srcH * 0.78;
-  const safePad = Math.round(Math.min(srcW, srcH) * 0.04);
-
-  let outW: number;
-  let outH: number;
-
-  if (srcRatio > targetRatio) {
-    const croppedW = Math.round(srcH * targetRatio);
-    if (croppedW >= contentW + safePad * 2) {
-      outW = croppedW;
-      outH = srcH;
-    } else {
-      outW = srcW;
-      outH = Math.round(srcW / targetRatio);
-    }
-  } else {
-    const croppedH = Math.round(srcW / targetRatio);
-    if (croppedH >= contentH + safePad * 2) {
-      outW = srcW;
-      outH = croppedH;
-    } else {
-      outH = srcH;
-      outW = Math.round(srcH * targetRatio);
-    }
-  }
+  const outW = Math.round(baseW * scale);
+  const outH = Math.round(baseH * scale);
 
   const output = document.createElement('canvas');
   output.width = outW;
   output.height = outH;
+  output.style.width = `${baseW}px`;
+  output.style.height = `${baseH}px`;
 
   const outCtx = output.getContext('2d');
   if (!outCtx) return sourceCanvas;
+
+  outCtx.imageSmoothingEnabled = true;
+  outCtx.imageSmoothingQuality = 'high';
 
   if (!transparentBackground) {
     outCtx.fillStyle = backdropEdgeColor;
     outCtx.fillRect(0, 0, outW, outH);
   }
 
-  const dx = Math.round((outW - srcW) / 2);
-  const dy = Math.round((outH - srcH) / 2);
-  outCtx.drawImage(sourceCanvas, dx, dy);
+  const drawW = Math.round(srcW * scale);
+  const drawH = Math.round(srcH * scale);
+  const dx = Math.round((outW - drawW) / 2);
+  const dy = Math.round((outH - drawH) / 2);
+  outCtx.drawImage(sourceCanvas, dx, dy, drawW, drawH);
 
   return output;
 }
@@ -437,12 +478,16 @@ export async function captureCleanShowcase({
     rawCanvas = document.createElement('canvas');
     rawCanvas.width = width;
     rawCanvas.height = height;
+    rawCanvas.style.width = `${width}px`;
+    rawCanvas.style.height = `${height}px`;
 
     const ctx = rawCanvas.getContext('2d', { willReadFrequently: transparentBackground });
     if (!ctx) {
       throw new Error('Canvas 2D context unavailable.');
     }
 
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(videoEl, 0, 0, width, height);
 
     releaseMedia();
@@ -456,15 +501,18 @@ export async function captureCleanShowcase({
       rawCanvas,
       transparentBackground,
       backdropEdgeColor,
-      contentBounds
+      contentBounds,
+      getCaptureBackingScale()
     );
 
+    const outWidth = finalCanvas.width;
+    const outHeight = finalCanvas.height;
     const alphaTag = transparentBackground ? '-transparent' : '';
     const filename = `showcase-${sceneLabel.toLowerCase()}-16x9${alphaTag}-${formatTimestamp(new Date())}.png`;
 
     await exportCanvasAsPng(finalCanvas, filename);
 
-    return { status: 'saved', filename, aspectRatio };
+    return { status: 'saved', filename, aspectRatio, width: outWidth, height: outHeight };
   } catch (err: unknown) {
     if (err instanceof DOMException) {
       if (err.name === 'NotAllowedError' || err.name === 'AbortError') {

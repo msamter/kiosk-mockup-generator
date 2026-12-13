@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { AssetTray } from './components/controls/AssetTray';
+import { FreefallControls } from './components/controls/FreefallControls';
+import { MobileControlPanelId } from './components/controls/MobileControlPopover';
 import { ScreenshotButton } from './components/controls/ScreenshotButton';
 import { StageComposition } from './components/StageComposition';
 import { StudioControls } from './components/controls/StudioControls';
@@ -14,7 +16,13 @@ import {
   AngleSceneId,
   BezelFinishId,
   CharismaSceneId,
+  CornerTextSize,
+  CornerTextTone,
+  DEFAULT_FREEFALL_ROTATION,
   DynamicSceneId,
+  FreefallRotation,
+  FreefallSceneId,
+  getAdaptiveCornerTextColor,
   getStudioBackgroundStyle,
   getThemeForScene,
   GridSceneId,
@@ -22,6 +30,7 @@ import {
   isAngleScene,
   isCharismaScene,
   isDynamicScene,
+  isFreefallScene,
   isGridScene,
   isHourglassScene,
   isLiveActionScene,
@@ -86,6 +95,16 @@ export function App() {
   const [lastLiveActionScene, setLastLiveActionScene] = useState<LiveActionSceneId>(() =>
     isLiveActionScene(initialSettings.activeScene) ? initialSettings.activeScene : 'live-grip'
   );
+  const [lastFreefallScene, setLastFreefallScene] = useState<FreefallSceneId>(() =>
+    isFreefallScene(initialSettings.activeScene)
+      ? initialSettings.activeScene
+      : 'freefall-pixel-11-pro'
+  );
+  const [freefallRotation, setFreefallRotation] = useState<FreefallRotation>(
+    DEFAULT_FREEFALL_ROTATION
+  );
+  const [isFreefallInteracting, setIsFreefallInteracting] = useState(false);
+  const [freefallPanelOpen, setFreefallPanelOpen] = useState(true);
   const [backgroundTone, setBackgroundTone] = useState<number>(initialSettings.backgroundTone);
   const [isTransparentBackdrop, setIsTransparentBackdrop] = useState<boolean>(
     initialSettings.isTransparentBackdrop
@@ -93,6 +112,13 @@ export function App() {
   const [showBezel, setShowBezel] = useState<boolean>(initialSettings.showBezel);
   const [bezelFinish, setBezelFinish] = useState<BezelFinishId>(initialSettings.bezelFinish);
   const [customUrl, setCustomUrl] = useState<string | null>(initialSettings.customUrl);
+  const [cornerText, setCornerText] = useState<string>(initialSettings.cornerText);
+  const [cornerTextSize, setCornerTextSize] = useState<CornerTextSize>(
+    initialSettings.cornerTextSize
+  );
+  const [cornerTextTone, setCornerTextTone] = useState<CornerTextTone>(
+    initialSettings.cornerTextTone
+  );
 
   const [assets, setAssets] = useState<UploadedAsset[]>([]);
   const [frameOverrides, setFrameOverrides] = useState<Record<number, FrameOverride>>({});
@@ -103,6 +129,8 @@ export function App() {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [assetTrayOpen, setAssetTrayOpen] = useState(false);
   const [urlPopoverOpen, setUrlPopoverOpen] = useState(false);
+  const [cornerTextPopoverOpen, setCornerTextPopoverOpen] = useState(false);
+  const [activeMobilePanel, setActiveMobilePanel] = useState<MobileControlPanelId | null>(null);
   const [isMinimized, setIsMinimized] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [isCaptureBusy, setIsCaptureBusy] = useState(false);
@@ -140,6 +168,10 @@ export function App() {
   );
   const studioBg = useMemo(() => getStudioBackgroundStyle(backgroundTone), [backgroundTone]);
   const isLightSurface = isTransparentBackdrop ? true : studioBg.isLightSurface;
+  const cornerTextColor = useMemo(
+    () => getAdaptiveCornerTextColor(backgroundTone, isTransparentBackdrop, cornerTextTone),
+    [backgroundTone, isTransparentBackdrop, cornerTextTone]
+  );
   const visibleFrames = SCENE_FRAME_INDICES[activeScene];
   const visibleFrameCount = SCENE_VISIBLE_COUNTS[activeScene];
 
@@ -151,8 +183,21 @@ export function App() {
       showBezel,
       bezelFinish,
       customUrl,
+      cornerText,
+      cornerTextSize,
+      cornerTextTone,
     });
-  }, [activeScene, backgroundTone, isTransparentBackdrop, showBezel, bezelFinish, customUrl]);
+  }, [
+    activeScene,
+    backgroundTone,
+    isTransparentBackdrop,
+    showBezel,
+    bezelFinish,
+    customUrl,
+    cornerText,
+    cornerTextSize,
+    cornerTextTone,
+  ]);
 
   useEffect(() => {
     const target = stageContentRef.current;
@@ -424,6 +469,7 @@ export function App() {
   const handleSelectBackgroundTone = useCallback((tone: number) => {
     setIsTransparentBackdrop(false);
     setBackgroundTone(tone);
+    setCornerTextTone('auto');
     toastRef.current?.announce(`Backdrop tone set to ${tone}%`);
   }, []);
 
@@ -433,6 +479,7 @@ export function App() {
       toastRef.current?.announce(next ? 'Transparent PNG backdrop enabled' : 'Solid studio backdrop enabled');
       return next;
     });
+    setCornerTextTone('auto');
   }, []);
 
   const handleToggleBezel = useCallback(() => {
@@ -468,6 +515,8 @@ export function App() {
       setLastHourglassScene(scene);
     } else if (isLiveActionScene(scene)) {
       setLastLiveActionScene(scene);
+    } else if (isFreefallScene(scene)) {
+      setLastFreefallScene(scene);
     } else {
       setLastGridScene(scene);
     }
@@ -491,6 +540,9 @@ export function App() {
         setActiveScene((current) => (isHourglassScene(current) ? current : lastHourglassScene));
       } else if (theme === 'live-action') {
         setActiveScene((current) => (isLiveActionScene(current) ? current : lastLiveActionScene));
+      } else if (theme === 'freefall') {
+        setFreefallPanelOpen(true);
+        setActiveScene((current) => (isFreefallScene(current) ? current : lastFreefallScene));
       } else {
         setActiveScene((current) => (isGridScene(current) ? current : lastGridScene));
       }
@@ -499,6 +551,7 @@ export function App() {
       lastAngleScene,
       lastCharismaScene,
       lastDynamicScene,
+      lastFreefallScene,
       lastGridScene,
       lastHourglassScene,
       lastLiveActionScene,
@@ -508,9 +561,42 @@ export function App() {
     ]
   );
 
+  const handleToggleFreefallPanel = useCallback(() => {
+    const anotherOverlayOpen =
+      themeMenuOpen ||
+      assetTrayOpen ||
+      urlPopoverOpen ||
+      cornerTextPopoverOpen ||
+      activeMobilePanel !== null;
+    setThemeMenuOpen(false);
+    setAssetTrayOpen(false);
+    setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel(null);
+    setFreefallPanelOpen((prev) => (anotherOverlayOpen ? true : !prev));
+  }, [themeMenuOpen, assetTrayOpen, urlPopoverOpen, cornerTextPopoverOpen, activeMobilePanel]);
+
+  const handleCloseFreefallPanel = useCallback(() => {
+    setFreefallPanelOpen(false);
+  }, []);
+
+  const handleToggleMobilePanel = useCallback((panel: MobileControlPanelId) => {
+    setThemeMenuOpen(false);
+    setAssetTrayOpen(false);
+    setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel((prev) => (prev === panel ? null : panel));
+  }, []);
+
+  const handleCloseMobilePanel = useCallback(() => {
+    setActiveMobilePanel(null);
+  }, []);
+
   const handleToggleThemeMenu = useCallback(() => {
     setAssetTrayOpen(false);
     setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel(null);
     setThemeMenuOpen((prev) => !prev);
   }, []);
 
@@ -521,12 +607,32 @@ export function App() {
   const handleToggleAssetTray = useCallback(() => {
     setThemeMenuOpen(false);
     setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel(null);
     setAssetTrayOpen((prev) => !prev);
+  }, []);
+
+  const handleToggleCornerTextPopover = useCallback(() => {
+    setThemeMenuOpen(false);
+    setAssetTrayOpen(false);
+    setUrlPopoverOpen(false);
+    setActiveMobilePanel(null);
+    setCornerTextPopoverOpen((prev) => !prev);
+  }, []);
+
+  const handleCloseCornerTextPopover = useCallback(() => {
+    setCornerTextPopoverOpen(false);
+  }, []);
+
+  const handleClearCornerText = useCallback(() => {
+    setCornerText('');
   }, []);
 
   const handleToggleUrlPopover = useCallback(() => {
     setThemeMenuOpen(false);
     setAssetTrayOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel(null);
     setUrlPopoverOpen((prev) => !prev);
   }, []);
 
@@ -570,6 +676,8 @@ export function App() {
         setThemeMenuOpen(false);
         setAssetTrayOpen(false);
         setUrlPopoverOpen(false);
+        setCornerTextPopoverOpen(false);
+        setActiveMobilePanel(null);
       }
       return next;
     });
@@ -586,7 +694,13 @@ export function App() {
     setIsMinimized(false);
     setThemeMenuOpen(false);
     setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel(null);
     setAssetTrayOpen(true);
+  }, []);
+
+  const handleCloseAssetTray = useCallback(() => {
+    setAssetTrayOpen(false);
   }, []);
 
   const handleRecoverResetSettings = useCallback(() => {
@@ -596,11 +710,16 @@ export function App() {
     setShowBezel(DEFAULT_STUDIO_SETTINGS.showBezel);
     setBezelFinish(DEFAULT_STUDIO_SETTINGS.bezelFinish);
     setCustomUrl(DEFAULT_STUDIO_SETTINGS.customUrl);
+    setCornerText(DEFAULT_STUDIO_SETTINGS.cornerText);
+    setCornerTextSize(DEFAULT_STUDIO_SETTINGS.cornerTextSize);
+    setCornerTextTone(DEFAULT_STUDIO_SETTINGS.cornerTextTone);
     setFrameOverrides({});
     setSelectedFrameIndex(1);
     setThemeMenuOpen(false);
     setAssetTrayOpen(false);
     setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel(null);
     setIsMinimized(false);
     setScaleResetNonce((prev) => prev + 1);
     if (stageContentRef.current) {
@@ -615,6 +734,8 @@ export function App() {
     setThemeMenuOpen(false);
     setAssetTrayOpen(false);
     setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel(null);
 
     try {
       let contentBounds: { widthRatio: number; heightRatio: number } | null = null;
@@ -651,7 +772,11 @@ export function App() {
       if (!isMountedRef.current) return;
 
       if (outcome.status === 'saved') {
-        toastRef.current?.show(`Saved ${outcome.filename}`, 'success', 3800);
+        toastRef.current?.show(
+          `Saved ${outcome.filename} (${outcome.width}×${outcome.height})`,
+          'success',
+          3800
+        );
       } else if (outcome.status === 'unsupported' || outcome.status === 'error') {
         toastRef.current?.show(outcome.reason, 'error', 4800);
       }
@@ -722,6 +847,8 @@ export function App() {
       : {}
     : { background: studioBg.background };
 
+  const isEdgeBleedScene = activeScene === 20 || activeScene === 'wave-20';
+
   return (
     <div
       onDragEnter={handleWindowDragEnter}
@@ -729,15 +856,31 @@ export function App() {
       onDragLeave={handleWindowDragLeave}
       onDropCapture={handleWindowDropCapture}
       onDrop={handleWindowDrop}
-      style={{
-        ...stageBackdropStyle,
-        top: 'var(--app-viewport-top, 0px)',
-        height: 'min(100dvh, var(--app-viewport-height, 100dvh))',
-      }}
-      className={`fixed inset-x-0 w-full min-h-0 overflow-hidden flex flex-col ${
+      style={stageBackdropStyle}
+      className={`studio-app-shell min-h-[100dvh] overflow-x-clip ${
         isTransparentBackdrop && !isCapturing ? 'studio-checkerboard' : ''
       } ${isCapturing ? 'studio-hide-cursor' : ''}`}
     >
+      {cornerText.trim().length > 0 && (
+        <div
+          aria-label="Corner label"
+          style={{
+            top: 'calc(1.25rem + env(safe-area-inset-top, 0px) + var(--app-viewport-top, 0px))',
+            left: 'calc(1.5rem + env(safe-area-inset-left, 0px))',
+            color: cornerTextColor,
+          }}
+          className={`pointer-events-none fixed z-20 max-w-[min(68vw,560px)] select-none font-semibold tracking-[-0.025em] leading-[1.15] break-words transition-colors duration-200 ${
+            cornerTextSize === 'sm'
+              ? 'text-base sm:text-lg'
+              : cornerTextSize === 'lg'
+                ? 'text-2xl sm:text-4xl'
+                : 'text-xl sm:text-2xl'
+          }`}
+        >
+          {cornerText.trim()}
+        </div>
+      )}
+
       <ScreenshotButton
         isCapturing={isCapturing}
         isBusy={isCaptureBusy}
@@ -756,42 +899,72 @@ export function App() {
         <main
           ref={stageViewportRef}
           aria-label={SCENE_STAGE_LABELS[activeScene]}
-          className={`relative isolate z-0 flex-1 min-h-0 w-full flex items-center justify-center select-none overflow-hidden ${
-            isCapturing ? '' : 'studio-stage-clearance'
+          className={`relative isolate z-0 flex-1 min-h-0 w-full flex flex-col items-center justify-center select-none ${
+            isEdgeBleedScene ? 'overflow-hidden' : 'overflow-x-clip'
+          } ${
+            isCapturing || isEdgeBleedScene ? '' : 'pb-28 sm:pb-32 studio-stage-clearance'
           }`}
         >
-          <div
-            ref={stageContentRef}
-            style={{ '--stage-fit-scale': fitScale } as React.CSSProperties}
-            className={`studio-stage-scaler ${
-              responsiveGrid || responsiveCharismaWave || responsiveHourglass
-                ? 'flex items-center justify-center'
-                : SCENE_LAYOUT_CLASSES[activeScene]
-            }`}
-          >
-            <StageComposition
-              activeScene={activeScene}
-              responsiveGrid={responsiveGrid}
-              responsiveCharismaWave={responsiveCharismaWave}
-              responsiveHourglass={responsiveHourglass}
-              showBezel={showBezel}
-              bezelFinish={bezelFinish}
-              backgroundTone={backgroundTone}
-              isTransparentBackdrop={isTransparentBackdrop}
-              isCapturing={isCapturing}
-              customUrl={customUrl}
-              reloadNonce={reloadNonce}
-              frameOverrides={frameOverrides}
-              selectedFrameIndex={selectedFrameIndex}
-              onSelectFrame={setSelectedFrameIndex}
-              onAssignAssetId={handleAssignAssetId}
-              onDropFilesOnFrame={handleDropFilesOnFrame}
-              onToggleOverrideFit={handleToggleOverrideFit}
-              onClearOverride={handleClearOverride}
-              onOpenAssetTray={handleOpenAssetTray}
-            />
+          <div className="relative flex-1 min-h-0 w-full">
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div
+                ref={stageContentRef}
+                style={{ '--stage-fit-scale': fitScale } as React.CSSProperties}
+                className={`studio-stage-scaler ${
+                  responsiveGrid || responsiveCharismaWave || responsiveHourglass
+                    ? 'flex items-center justify-center'
+                    : SCENE_LAYOUT_CLASSES[activeScene]
+                }`}
+              >
+                <StageComposition
+                  activeScene={activeScene}
+                  responsiveGrid={responsiveGrid}
+                  responsiveCharismaWave={responsiveCharismaWave}
+                  responsiveHourglass={responsiveHourglass}
+                  showBezel={showBezel}
+                  bezelFinish={bezelFinish}
+                  backgroundTone={backgroundTone}
+                  isTransparentBackdrop={isTransparentBackdrop}
+                  isCapturing={isCapturing}
+                  customUrl={customUrl}
+                  reloadNonce={reloadNonce}
+                  frameOverrides={frameOverrides}
+                  selectedFrameIndex={selectedFrameIndex}
+                  onSelectFrame={setSelectedFrameIndex}
+                  onAssignAssetId={handleAssignAssetId}
+                  onDropFilesOnFrame={handleDropFilesOnFrame}
+                  onToggleOverrideFit={handleToggleOverrideFit}
+                  onClearOverride={handleClearOverride}
+                  freefallRotation={freefallRotation}
+                  isFreefallInteracting={isFreefallInteracting}
+                  onChangeFreefallRotation={setFreefallRotation}
+                  onFreefallInteractingChange={setIsFreefallInteracting}
+                  onOpenAssetTray={handleOpenAssetTray}
+                />
+              </div>
+            </div>
           </div>
         </main>
+
+        <FreefallControls
+          isOpen={
+            activeTheme === 'freefall' &&
+            freefallPanelOpen &&
+            !isCapturing &&
+            !isMinimized &&
+            !themeMenuOpen &&
+            !assetTrayOpen &&
+            !urlPopoverOpen &&
+            !cornerTextPopoverOpen &&
+            activeMobilePanel === null
+          }
+          isLightSurface={isLightSurface}
+          activeScene={isFreefallScene(activeScene) ? activeScene : lastFreefallScene}
+          rotation={freefallRotation}
+          onChangeRotation={setFreefallRotation}
+          onInteractingChange={setIsFreefallInteracting}
+          onClose={handleCloseFreefallPanel}
+        />
 
         <AssetTray
           isOpen={!isCapturing && !isMinimized && assetTrayOpen}
@@ -804,7 +977,7 @@ export function App() {
           onAutoFillFrames={handleAutoFillFrames}
           onRemoveAsset={handleRemoveAsset}
           onClearAssets={handleClearAssets}
-          onClose={() => setAssetTrayOpen(false)}
+          onClose={handleCloseAssetTray}
         />
 
         <StudioControls
@@ -821,18 +994,33 @@ export function App() {
           themeMenuOpen={themeMenuOpen}
           assetTrayOpen={assetTrayOpen}
           urlPopoverOpen={urlPopoverOpen}
+          cornerTextPopoverOpen={cornerTextPopoverOpen}
+          freefallPanelOpen={freefallPanelOpen}
+          activeMobilePanel={activeMobilePanel}
           customUrl={customUrl}
+          cornerText={cornerText}
+          cornerTextSize={cornerTextSize}
+          cornerTextTone={cornerTextTone}
           scaleResetNonce={scaleResetNonce}
           stageScaleTargetRef={stageContentRef}
           onToggleThemeMenu={handleToggleThemeMenu}
           onCloseThemeMenu={handleCloseThemeMenu}
           onSelectTheme={handleSelectTheme}
           onSelectScene={handleSelectScene}
+          onToggleFreefallPanel={handleToggleFreefallPanel}
+          onToggleMobilePanel={handleToggleMobilePanel}
+          onCloseMobilePanel={handleCloseMobilePanel}
           onToggleTransparentBackdrop={handleToggleTransparentBackdrop}
           onSelectBackgroundTone={handleSelectBackgroundTone}
           onToggleBezel={handleToggleBezel}
           onSelectBezelFinish={handleSelectBezelFinish}
           onToggleAssetTray={handleToggleAssetTray}
+          onToggleCornerTextPopover={handleToggleCornerTextPopover}
+          onCloseCornerTextPopover={handleCloseCornerTextPopover}
+          onChangeCornerText={setCornerText}
+          onChangeCornerTextSize={setCornerTextSize}
+          onChangeCornerTextTone={setCornerTextTone}
+          onClearCornerText={handleClearCornerText}
           onToggleUrlPopover={handleToggleUrlPopover}
           onCloseUrlPopover={handleCloseUrlPopover}
           onApplyCustomUrl={handleApplyCustomUrl}

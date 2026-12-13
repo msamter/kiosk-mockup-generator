@@ -1,5 +1,7 @@
 import {
   BezelFinishId,
+  CornerTextSize,
+  CornerTextTone,
   SCENE_FRAME_COUNTS,
   StudioPageId,
 } from '../types/studio';
@@ -16,6 +18,9 @@ const MAX_RECENT_URLS = 5;
 const SETTINGS_SAVE_DEBOUNCE_MS = 180;
 
 const VALID_BEZEL_FINISHES = new Set<BezelFinishId>(['black', 'grey', 'silver']);
+const VALID_CORNER_TEXT_SIZES = new Set<CornerTextSize>(['sm', 'md', 'lg']);
+const VALID_CORNER_TEXT_TONES = new Set<CornerTextTone>(['auto', 'light', 'dark']);
+const MAX_CORNER_TEXT_LENGTH = 80;
 
 export interface PersistedStudioSettings {
   activeScene: StudioPageId;
@@ -24,6 +29,9 @@ export interface PersistedStudioSettings {
   showBezel: boolean;
   bezelFinish: BezelFinishId;
   customUrl: string | null;
+  cornerText: string;
+  cornerTextSize: CornerTextSize;
+  cornerTextTone: CornerTextTone;
 }
 
 export interface RecentUrlEntry {
@@ -42,6 +50,9 @@ export const DEFAULT_STUDIO_SETTINGS: PersistedStudioSettings = {
   showBezel: true,
   bezelFinish: 'black',
   customUrl: null,
+  cornerText: '',
+  cornerTextSize: 'md',
+  cornerTextTone: 'auto',
 };
 
 let pendingSettingsTimer: number | null = null;
@@ -54,8 +65,13 @@ function sanitizeSettings(raw: unknown): PersistedStudioSettings {
 
   const parsed = raw as Partial<PersistedStudioSettings>;
 
-  const activeScene = SCENE_FRAME_COUNTS.includes(parsed.activeScene as StudioPageId)
-    ? (parsed.activeScene as StudioPageId)
+  const rawScene =
+    (parsed.activeScene as string) === 'freefall-1'
+      ? 'freefall-pixel-11-pro'
+      : parsed.activeScene;
+
+  const activeScene = SCENE_FRAME_COUNTS.includes(rawScene as StudioPageId)
+    ? (rawScene as StudioPageId)
     : DEFAULT_STUDIO_SETTINGS.activeScene;
 
   const backgroundTone =
@@ -88,6 +104,19 @@ function sanitizeSettings(raw: unknown): PersistedStudioSettings {
     }
   }
 
+  const cornerText =
+    typeof parsed.cornerText === 'string'
+      ? parsed.cornerText.slice(0, MAX_CORNER_TEXT_LENGTH)
+      : DEFAULT_STUDIO_SETTINGS.cornerText;
+
+  const cornerTextSize = VALID_CORNER_TEXT_SIZES.has(parsed.cornerTextSize as CornerTextSize)
+    ? (parsed.cornerTextSize as CornerTextSize)
+    : DEFAULT_STUDIO_SETTINGS.cornerTextSize;
+
+  const cornerTextTone = VALID_CORNER_TEXT_TONES.has(parsed.cornerTextTone as CornerTextTone)
+    ? (parsed.cornerTextTone as CornerTextTone)
+    : DEFAULT_STUDIO_SETTINGS.cornerTextTone;
+
   return {
     activeScene,
     backgroundTone,
@@ -95,6 +124,9 @@ function sanitizeSettings(raw: unknown): PersistedStudioSettings {
     showBezel,
     bezelFinish,
     customUrl,
+    cornerText,
+    cornerTextSize,
+    cornerTextTone,
   };
 }
 
