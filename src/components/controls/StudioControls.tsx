@@ -964,8 +964,10 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 type="button"
                 data-mobile-panel-trigger="more"
                 onClick={() => onToggleMobilePanel('more')}
-                aria-expanded={activeMobilePanel === 'more'}
-                aria-controls="studio-mobile-more-panel"
+                aria-expanded={activeMobilePanel === 'more' || cornerTextPopoverOpen}
+                aria-controls={
+                  cornerTextPopoverOpen ? 'studio-corner-text-popover' : 'studio-mobile-more-panel'
+                }
                 aria-label="More studio controls"
                 title="More controls"
                 className={`${compactIconBtn} ${

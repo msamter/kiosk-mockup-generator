@@ -19,6 +19,15 @@ interface NormalizedRect {
   bottomRatio: number;
 }
 
+export interface MeasuredCaptureBounds {
+  contentBounds: {
+    widthRatio: number;
+    heightRatio: number;
+  } | null;
+  preserveBounds: NormalizedRect | null;
+  cornerTextBox: NormalizedRect | null;
+}
+
 interface CaptureStageOptions {
   aspectRatio: CaptureAspectRatio;
   sceneLabel: string;
@@ -30,6 +39,7 @@ interface CaptureStageOptions {
   } | null;
   preserveBounds?: NormalizedRect | null;
   cornerTextBox?: NormalizedRect | null;
+  onMeasureBounds?: () => MeasuredCaptureBounds;
   onHideChrome: () => void;
   onRestoreChrome: () => void;
 }
@@ -407,6 +417,7 @@ export async function captureCleanShowcase({
   contentBounds = null,
   preserveBounds = null,
   cornerTextBox = null,
+  onMeasureBounds,
   onHideChrome,
   onRestoreChrome,
 }: CaptureStageOptions): Promise<CaptureOutcome> {
@@ -478,6 +489,11 @@ export async function captureCleanShowcase({
     await waitAnimationFrame();
     await waitAnimationFrame();
     await waitMs(180);
+
+    const measured = onMeasureBounds?.();
+    const effectiveContentBounds = measured ? measured.contentBounds : contentBounds;
+    const effectivePreserveBounds = measured ? measured.preserveBounds : preserveBounds;
+    const effectiveCornerTextBox = measured ? measured.cornerTextBox : cornerTextBox;
 
     videoEl = document.createElement('video');
     videoEl.muted = true;
@@ -559,15 +575,20 @@ export async function captureCleanShowcase({
     safeRestore();
 
     if (transparentBackground) {
-      applyExteriorTransparentKey(ctx, width, height, matchesCurrentTab ? cornerTextBox : null);
+      applyExteriorTransparentKey(
+        ctx,
+        width,
+        height,
+        matchesCurrentTab ? effectiveCornerTextBox : null
+      );
     }
 
     finalCanvas = frameCanvasToAspectRatio(
       rawCanvas,
       transparentBackground,
       backdropEdgeColor,
-      matchesCurrentTab ? contentBounds : null,
-      matchesCurrentTab ? preserveBounds : null,
+      matchesCurrentTab ? effectiveContentBounds : null,
+      matchesCurrentTab ? effectivePreserveBounds : null,
       backingDpr,
       capturedDpr
     );

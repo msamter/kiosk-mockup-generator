@@ -179,7 +179,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                     override.fit === 'cover' ? 'Switch image to fit inside frame' : 'Switch image to fill frame'
                   }
                   title={override.fit === 'cover' ? 'Fit entire image' : 'Fill screen'}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/80 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/95 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/85 text-white border border-white/15 inline-flex items-center justify-center hover:bg-black/95 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   {override.fit === 'cover' ? (
                     <Minimize2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -195,7 +195,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                   }}
                   aria-label={`Clear frame ${frameIndex}`}
                   title="Clear frame"
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/80 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/95 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/85 text-white border border-white/15 inline-flex items-center justify-center hover:bg-black/95 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>

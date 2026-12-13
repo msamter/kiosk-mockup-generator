@@ -22,7 +22,7 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
   ({ isOpen, activeUrl, isLightSurface, onApplyUrl, onClearUrl, onClose }) => {
     const [inputValue, setInputValue] = useState(activeUrl ?? '');
     const [error, setError] = useState<string | null>(null);
-    const [recentUrls, setRecentUrls] = useState<RecentUrlEntry[]>(() => loadRecentUrls());
+    const [recentUrls, setRecentUrls] = useState<RecentUrlEntry[]>([]);
     const [desktopRightPx, setDesktopRightPx] = useState<number>(16);
     const inputRef = useRef<HTMLInputElement | null>(null);
     const panelRef = useRef<HTMLDivElement | null>(null);

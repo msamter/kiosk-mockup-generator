@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Rotate3d, RotateCcw, X } from 'lucide-react';
 import { FreefallRotation, FreefallSceneId } from '../../types/studio';
+import {
+  setFreefallInteracting,
+  setFreefallRotation,
+  useFreefallRotation,
+} from '../../utils/freefallStore';
 import { StudioRangeSlider } from './StudioRangeSlider';
 
 interface FreefallPreset {
@@ -30,22 +35,12 @@ interface FreefallControlsProps {
   isOpen: boolean;
   isLightSurface: boolean;
   activeScene: FreefallSceneId;
-  rotation: FreefallRotation;
-  onChangeRotation: React.Dispatch<React.SetStateAction<FreefallRotation>>;
-  onInteractingChange: (active: boolean) => void;
   onClose: () => void;
 }
 
 export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
-  ({
-    isOpen,
-    isLightSurface,
-    activeScene,
-    rotation,
-    onChangeRotation,
-    onInteractingChange,
-    onClose,
-  }) => {
+  ({ isOpen, isLightSurface, activeScene, onClose }) => {
+    const rotation = useFreefallRotation();
     const pointerCleanupRef = useRef<(() => void) | null>(null);
     const restoreFocusRafRef = useRef<number | null>(null);
     const sliderRafRef = useRef<number | null>(null);
@@ -59,7 +54,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
       const pending = pendingAxisRef.current;
       if (!pending) return;
       pendingAxisRef.current = null;
-      onChangeRotation((prev) => {
+      setFreefallRotation((prev) => {
         const nextX = pending.x ?? prev.x;
         const nextY = pending.y ?? prev.y;
         const nextZ = pending.z ?? prev.z;
@@ -68,7 +63,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
         }
         return { x: nextX, y: nextY, z: nextZ };
       });
-    }, [onChangeRotation]);
+    }, []);
 
     const scheduleAxisUpdate = useCallback(
       (axis: 'x' | 'y' | 'z', nextVal: number) => {
@@ -145,14 +140,14 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
 
     const handleSliderPointerDown = useCallback(() => {
       pointerCleanupRef.current?.();
-      onInteractingChange(true);
+      setFreefallInteracting(true);
 
       let active = true;
       const finish = () => {
         if (!active) return;
         active = false;
         flushPendingAxes();
-        onInteractingChange(false);
+        setFreefallInteracting(false);
         window.removeEventListener('pointerup', finish);
         window.removeEventListener('pointercancel', finish);
         window.removeEventListener('blur', finish);
@@ -163,7 +158,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
       window.addEventListener('pointercancel', finish, { once: true });
       window.addEventListener('blur', finish, { once: true });
       pointerCleanupRef.current = finish;
-    }, [flushPendingAxes, onInteractingChange]);
+    }, [flushPendingAxes]);
 
     const handleChangeX = useCallback(
       (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -195,18 +190,15 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
       [scheduleAxisUpdate]
     );
 
-    const handleResetAxis = useCallback(
-      (axis: 'x' | 'y' | 'z') => {
-        if (sliderRafRef.current !== null) {
-          cancelAnimationFrame(sliderRafRef.current);
-          sliderRafRef.current = null;
-        }
-        pendingAxisRef.current = null;
-        onInteractingChange(false);
-        onChangeRotation((prev) => (prev[axis] === 0 ? prev : { ...prev, [axis]: 0 }));
-      },
-      [onChangeRotation, onInteractingChange]
-    );
+    const handleResetAxis = useCallback((axis: 'x' | 'y' | 'z') => {
+      if (sliderRafRef.current !== null) {
+        cancelAnimationFrame(sliderRafRef.current);
+        sliderRafRef.current = null;
+      }
+      pendingAxisRef.current = null;
+      setFreefallInteracting(false);
+      setFreefallRotation((prev) => (prev[axis] === 0 ? prev : { ...prev, [axis]: 0 }));
+    }, []);
 
     const handleResetAll = useCallback(() => {
       if (sliderRafRef.current !== null) {
@@ -214,22 +206,19 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
         sliderRafRef.current = null;
       }
       pendingAxisRef.current = null;
-      onInteractingChange(false);
-      onChangeRotation({ x: 0, y: 0, z: 0 });
-    }, [onChangeRotation, onInteractingChange]);
+      setFreefallInteracting(false);
+      setFreefallRotation({ x: 0, y: 0, z: 0 });
+    }, []);
 
-    const handleApplyPreset = useCallback(
-      (preset: FreefallRotation) => {
-        if (sliderRafRef.current !== null) {
-          cancelAnimationFrame(sliderRafRef.current);
-          sliderRafRef.current = null;
-        }
-        pendingAxisRef.current = null;
-        onInteractingChange(false);
-        onChangeRotation(preset);
-      },
-      [onChangeRotation, onInteractingChange]
-    );
+    const handleApplyPreset = useCallback((preset: FreefallRotation) => {
+      if (sliderRafRef.current !== null) {
+        cancelAnimationFrame(sliderRafRef.current);
+        sliderRafRef.current = null;
+      }
+      pendingAxisRef.current = null;
+      setFreefallInteracting(false);
+      setFreefallRotation(preset);
+    }, []);
 
     if (!isOpen) return null;
 

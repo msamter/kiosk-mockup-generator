@@ -4,7 +4,6 @@ import {
   ANGLE_SCENE_LAYOUTS,
   BezelFinishId,
   CHARISMA_SCENE_LAYOUTS,
-  FreefallRotation,
   HOURGLASS_SCENE_LAYOUTS,
   isAngleScene,
   isCharismaScene,
@@ -71,10 +70,6 @@ interface StageCompositionProps {
   onDropFilesOnFrame: (frameIndex: number, files: File[], rejectedCount: number) => void;
   onToggleOverrideFit: (frameIndex: number) => void;
   onClearOverride: (frameIndex: number) => void;
-  freefallRotation: FreefallRotation;
-  isFreefallInteracting: boolean;
-  onChangeFreefallRotation: (next: FreefallRotation) => void;
-  onFreefallInteractingChange: (active: boolean) => void;
   onOpenAssetTray: () => void;
 }
 
@@ -99,10 +94,6 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
     onDropFilesOnFrame,
     onToggleOverrideFit,
     onClearOverride,
-    freefallRotation,
-    isFreefallInteracting,
-    onChangeFreefallRotation,
-    onFreefallInteractingChange,
     onOpenAssetTray,
   }) => {
     const isDenseWall = SCENE_VISIBLE_COUNTS[activeScene] >= 8;
@@ -419,10 +410,6 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
         <Suspense fallback={null}>
           <FreefallStage
             scene={activeScene}
-            rotation={freefallRotation}
-            isInteracting={isFreefallInteracting}
-            onChangeRotation={onChangeFreefallRotation}
-            onInteractingChange={onFreefallInteractingChange}
             showBezel={showBezel}
             bezelFinish={bezelFinish}
             backgroundTone={backgroundTone}

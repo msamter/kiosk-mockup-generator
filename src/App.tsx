@@ -17,9 +17,7 @@ import {
   CharismaSceneId,
   CornerTextSize,
   CornerTextTone,
-  DEFAULT_FREEFALL_ROTATION,
   DynamicSceneId,
-  FreefallRotation,
   FreefallSceneId,
   getAdaptiveCornerTextColor,
   getStudioBackgroundStyle,
@@ -53,6 +51,7 @@ import {
   MAX_UPLOAD_ASSETS,
   prepareUploadedAssetsBatch,
 } from './utils/assetFiles';
+import { resetFreefallStore, setFreefallInteracting } from './utils/freefallStore';
 import {
   DEFAULT_STUDIO_SETTINGS,
   flushScheduledStudioSettings,
@@ -105,10 +104,6 @@ export function App() {
       ? initialSettings.activeScene
       : 'freefall-pixel-11-pro'
   );
-  const [freefallRotation, setFreefallRotation] = useState<FreefallRotation>(
-    DEFAULT_FREEFALL_ROTATION
-  );
-  const [isFreefallInteracting, setIsFreefallInteracting] = useState(false);
   const [freefallPanelOpen, setFreefallPanelOpen] = useState(true);
   const [backgroundTone, setBackgroundTone] = useState<number>(initialSettings.backgroundTone);
   const [isTransparentBackdrop, setIsTransparentBackdrop] = useState<boolean>(
@@ -153,8 +148,22 @@ export function App() {
   const captureInFlightRef = useRef(false);
   const hasLoadedAssetTrayRef = useRef(false);
   const hasLoadedFreefallControlsRef = useRef(false);
+  const overlayStateRef = useRef({
+    themeMenuOpen: false,
+    assetTrayOpen: false,
+    urlPopoverOpen: false,
+    cornerTextPopoverOpen: false,
+    activeMobilePanel: null as MobileControlPanelId | null,
+  });
 
   assetsRef.current = assets;
+  overlayStateRef.current = {
+    themeMenuOpen,
+    assetTrayOpen,
+    urlPopoverOpen,
+    cornerTextPopoverOpen,
+    activeMobilePanel,
+  };
 
   useVisualViewport();
 
@@ -522,7 +531,7 @@ export function App() {
 
   const handleSelectScene = useCallback((scene: StudioPageId) => {
     if (!isFreefallScene(scene)) {
-      setIsFreefallInteracting(false);
+      setFreefallInteracting(false);
     }
     setActiveScene(scene);
     toastRef.current?.announce(`Selected ${SCENE_STAGE_LABELS[scene]}`);
@@ -552,7 +561,7 @@ export function App() {
   const handleSelectTheme = useCallback(
     (theme: StudioThemeId) => {
       if (theme !== 'freefall') {
-        setIsFreefallInteracting(false);
+        setFreefallInteracting(false);
       }
       if (theme === 'angles') {
         setActiveScene((current) => (isAngleScene(current) ? current : lastAngleScene));
@@ -592,39 +601,37 @@ export function App() {
   );
 
   const handleToggleFreefallPanel = useCallback(() => {
+    const overlays = overlayStateRef.current;
     const anotherOverlayOpen =
-      themeMenuOpen ||
-      assetTrayOpen ||
-      urlPopoverOpen ||
-      cornerTextPopoverOpen ||
-      activeMobilePanel !== null;
+      overlays.themeMenuOpen ||
+      overlays.assetTrayOpen ||
+      overlays.urlPopoverOpen ||
+      overlays.cornerTextPopoverOpen ||
+      overlays.activeMobilePanel !== null;
     setThemeMenuOpen(false);
     setAssetTrayOpen(false);
     setUrlPopoverOpen(false);
     setCornerTextPopoverOpen(false);
     setActiveMobilePanel(null);
     setFreefallPanelOpen((prev) => (anotherOverlayOpen ? true : !prev));
-  }, [themeMenuOpen, assetTrayOpen, urlPopoverOpen, cornerTextPopoverOpen, activeMobilePanel]);
+  }, []);
 
   const handleCloseFreefallPanel = useCallback(() => {
     setFreefallPanelOpen(false);
   }, []);
 
-  const handleToggleMobilePanel = useCallback(
-    (panel: MobileControlPanelId) => {
-      if (panel === 'more' && cornerTextPopoverOpen) {
-        setCornerTextPopoverOpen(false);
-        setActiveMobilePanel(null);
-        return;
-      }
-      setThemeMenuOpen(false);
-      setAssetTrayOpen(false);
-      setUrlPopoverOpen(false);
+  const handleToggleMobilePanel = useCallback((panel: MobileControlPanelId) => {
+    if (panel === 'more' && overlayStateRef.current.cornerTextPopoverOpen) {
       setCornerTextPopoverOpen(false);
-      setActiveMobilePanel((prev) => (prev === panel ? null : panel));
-    },
-    [cornerTextPopoverOpen]
-  );
+      setActiveMobilePanel(null);
+      return;
+    }
+    setThemeMenuOpen(false);
+    setAssetTrayOpen(false);
+    setUrlPopoverOpen(false);
+    setCornerTextPopoverOpen(false);
+    setActiveMobilePanel((prev) => (prev === panel ? null : panel));
+  }, []);
 
   const handleCloseMobilePanel = useCallback(() => {
     setActiveMobilePanel(null);
@@ -762,8 +769,7 @@ export function App() {
     setCornerText(DEFAULT_STUDIO_SETTINGS.cornerText);
     setCornerTextSize(DEFAULT_STUDIO_SETTINGS.cornerTextSize);
     setCornerTextTone(DEFAULT_STUDIO_SETTINGS.cornerTextTone);
-    setFreefallRotation(DEFAULT_FREEFALL_ROTATION);
-    setIsFreefallInteracting(false);
+    resetFreefallStore();
     setFreefallPanelOpen(true);
     setFrameOverrides({});
     setSelectedFrameIndex(1);
@@ -797,64 +803,68 @@ export function App() {
     setActiveMobilePanel(null);
 
     try {
-      let contentBounds: { widthRatio: number; heightRatio: number } | null = null;
-      let preserveBounds: {
-        leftRatio: number;
-        topRatio: number;
-        rightRatio: number;
-        bottomRatio: number;
-      } | null = null;
-      let cornerTextBox: {
-        leftRatio: number;
-        topRatio: number;
-        rightRatio: number;
-        bottomRatio: number;
-      } | null = null;
+      const measureBounds = () => {
+        let contentBounds: { widthRatio: number; heightRatio: number } | null = null;
+        let preserveBounds: {
+          leftRatio: number;
+          topRatio: number;
+          rightRatio: number;
+          bottomRatio: number;
+        } | null = null;
+        let cornerTextBox: {
+          leftRatio: number;
+          topRatio: number;
+          rightRatio: number;
+          bottomRatio: number;
+        } | null = null;
 
-      const winW = window.innerWidth;
-      const winH = window.innerHeight;
-      const stageEl = stageContentRef.current;
-      if (stageEl && winW > 0 && winH > 0) {
-        const rect = stageEl.getBoundingClientRect();
-        if (
-          rect.width > 0 &&
-          rect.height > 0 &&
-          Number.isFinite(rect.width) &&
-          Number.isFinite(rect.height)
-        ) {
-          contentBounds = {
-            widthRatio: Math.min(1, rect.width / winW),
-            heightRatio: Math.min(1, rect.height / winH),
-          };
-          preserveBounds = {
-            leftRatio: Math.max(0, Math.min(1, rect.left / winW)),
-            topRatio: Math.max(0, Math.min(1, rect.top / winH)),
-            rightRatio: Math.max(0, Math.min(1, rect.right / winW)),
-            bottomRatio: Math.max(0, Math.min(1, rect.bottom / winH)),
-          };
-        }
-
-        const textEl = cornerTextRef.current;
-        if (textEl) {
-          const textRect = textEl.getBoundingClientRect();
-          if (textRect.width > 0 && textRect.height > 0) {
-            cornerTextBox = {
-              leftRatio: Math.max(0, Math.min(1, textRect.left / winW)),
-              topRatio: Math.max(0, Math.min(1, textRect.top / winH)),
-              rightRatio: Math.max(0, Math.min(1, textRect.right / winW)),
-              bottomRatio: Math.max(0, Math.min(1, textRect.bottom / winH)),
+        const winW = window.innerWidth;
+        const winH = window.innerHeight;
+        const stageEl = stageContentRef.current;
+        if (stageEl && winW > 0 && winH > 0) {
+          const rect = stageEl.getBoundingClientRect();
+          if (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            Number.isFinite(rect.width) &&
+            Number.isFinite(rect.height)
+          ) {
+            contentBounds = {
+              widthRatio: Math.min(1, rect.width / winW),
+              heightRatio: Math.min(1, rect.height / winH),
             };
-            preserveBounds = preserveBounds
-              ? {
-                  leftRatio: Math.min(preserveBounds.leftRatio, cornerTextBox.leftRatio),
-                  topRatio: Math.min(preserveBounds.topRatio, cornerTextBox.topRatio),
-                  rightRatio: Math.max(preserveBounds.rightRatio, cornerTextBox.rightRatio),
-                  bottomRatio: Math.max(preserveBounds.bottomRatio, cornerTextBox.bottomRatio),
-                }
-              : cornerTextBox;
+            preserveBounds = {
+              leftRatio: Math.max(0, Math.min(1, rect.left / winW)),
+              topRatio: Math.max(0, Math.min(1, rect.top / winH)),
+              rightRatio: Math.max(0, Math.min(1, rect.right / winW)),
+              bottomRatio: Math.max(0, Math.min(1, rect.bottom / winH)),
+            };
+          }
+
+          const textEl = cornerTextRef.current;
+          if (textEl) {
+            const textRect = textEl.getBoundingClientRect();
+            if (textRect.width > 0 && textRect.height > 0) {
+              cornerTextBox = {
+                leftRatio: Math.max(0, Math.min(1, textRect.left / winW)),
+                topRatio: Math.max(0, Math.min(1, textRect.top / winH)),
+                rightRatio: Math.max(0, Math.min(1, textRect.right / winW)),
+                bottomRatio: Math.max(0, Math.min(1, textRect.bottom / winH)),
+              };
+              preserveBounds = preserveBounds
+                ? {
+                    leftRatio: Math.min(preserveBounds.leftRatio, cornerTextBox.leftRatio),
+                    topRatio: Math.min(preserveBounds.topRatio, cornerTextBox.topRatio),
+                    rightRatio: Math.max(preserveBounds.rightRatio, cornerTextBox.rightRatio),
+                    bottomRatio: Math.max(preserveBounds.bottomRatio, cornerTextBox.bottomRatio),
+                  }
+                : cornerTextBox;
+            }
           }
         }
-      }
+
+        return { contentBounds, preserveBounds, cornerTextBox };
+      };
 
       const { captureCleanShowcase } = await import('./utils/captureStage');
       const outcome = await captureCleanShowcase({
@@ -862,9 +872,7 @@ export function App() {
         sceneLabel: isGridScene(activeScene) ? `${activeScene}up` : activeScene,
         transparentBackground: isTransparentBackdrop,
         backdropEdgeColor: studioBg.solidEdge,
-        contentBounds,
-        preserveBounds,
-        cornerTextBox,
+        onMeasureBounds: measureBounds,
         onHideChrome: () => {
           if (isMountedRef.current) setIsCapturing(true);
         },
@@ -1039,6 +1047,7 @@ export function App() {
             <div className="absolute inset-0 flex items-center justify-center">
               <div
                 ref={stageContentRef}
+                data-capturing={isCapturing ? 'true' : undefined}
                 style={stageFitScaleStyle}
                 className={`studio-stage-scaler ${
                   responsiveGrid || responsiveCharismaWave || responsiveHourglass
@@ -1066,10 +1075,6 @@ export function App() {
                   onDropFilesOnFrame={handleDropFilesOnFrame}
                   onToggleOverrideFit={handleToggleOverrideFit}
                   onClearOverride={handleClearOverride}
-                  freefallRotation={freefallRotation}
-                  isFreefallInteracting={isFreefallInteracting}
-                  onChangeFreefallRotation={setFreefallRotation}
-                  onFreefallInteractingChange={setIsFreefallInteracting}
                   onOpenAssetTray={handleOpenAssetTray}
                 />
               </div>
@@ -1083,9 +1088,6 @@ export function App() {
               isOpen={isFreefallPanelVisible}
               isLightSurface={isLightSurface}
               activeScene={isFreefallScene(activeScene) ? activeScene : lastFreefallScene}
-              rotation={freefallRotation}
-              onChangeRotation={setFreefallRotation}
-              onInteractingChange={setIsFreefallInteracting}
               onClose={handleCloseFreefallPanel}
             />
           </Suspense>

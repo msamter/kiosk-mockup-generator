@@ -410,7 +410,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
                       ? `Fit image in screen ${frameIndex}`
                       : `Fill image in screen ${frameIndex}`
                   }
-                  className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-3.5 rounded-full bg-black/75 hover:bg-black/90 text-white border border-white/15 backdrop-blur-md text-xs font-medium transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-3.5 rounded-full bg-black/85 hover:bg-black/95 text-white border border-white/15 text-xs font-medium transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   {override.fit === 'cover' ? (
                     <>
@@ -432,7 +432,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
                   }}
                   title="Remove custom image"
                   aria-label={`Remove custom image from screen ${frameIndex}`}
-                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-black/75 hover:bg-red-600/90 text-white border border-white/15 backdrop-blur-md transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-black/85 hover:bg-red-600/95 text-white border border-white/15 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
@@ -575,6 +575,19 @@ interface LiveActionStageProps {
   onOpenAssetTray: () => void;
 }
 
+const LIVE_ACTION_ORDER: readonly LiveActionSceneId[] = [
+  'live-grip',
+  'live-table',
+  'live-tile',
+  'live-tufted',
+  'live-draped',
+  'live-audio',
+  'live-stand',
+  'live-oak',
+];
+
+const prefetchedPlateUrls = new Set<string>();
+
 export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
   ({
     scene,
@@ -599,6 +612,39 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
 
     useEffect(() => {
       setImageError(false);
+    }, [scene]);
+
+    useEffect(() => {
+      const idx = LIVE_ACTION_ORDER.indexOf(scene);
+      if (idx === -1 || typeof window === 'undefined') return;
+      const neighbors = [
+        LIVE_ACTION_ORDER[(idx + 1) % LIVE_ACTION_ORDER.length],
+        LIVE_ACTION_ORDER[(idx - 1 + LIVE_ACTION_ORDER.length) % LIVE_ACTION_ORDER.length],
+      ];
+      const urlsToPrefetch = neighbors
+        .map((id) => LIVE_ACTION_CONFIGS[id].imageUrl)
+        .filter((url) => !prefetchedPlateUrls.has(url));
+      if (urlsToPrefetch.length === 0) return;
+
+      const prefetch = () => {
+        for (const url of urlsToPrefetch) {
+          prefetchedPlateUrls.add(url);
+          const img = new Image();
+          img.decoding = 'async';
+          img.src = url;
+        }
+      };
+
+      const win = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof win.requestIdleCallback === 'function') {
+        const idleId = win.requestIdleCallback(prefetch, { timeout: 1200 });
+        return () => win.cancelIdleCallback?.(idleId);
+      }
+      const timerId = window.setTimeout(prefetch, 250);
+      return () => window.clearTimeout(timerId);
     }, [scene]);
 
     return (

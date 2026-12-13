@@ -331,15 +331,15 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
               {assets.map((asset) => (
                 <div
                   key={asset.id}
-                  draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData('application/x-studio-asset-id', asset.id);
-                    event.dataTransfer.effectAllowed = 'copy';
-                  }}
                   className="group relative shrink-0 w-[64px]"
                 >
                   <button
                     type="button"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData('application/x-studio-asset-id', asset.id);
+                      event.dataTransfer.effectAllowed = 'copy';
+                    }}
                     onClick={() => onAssignAssetToFrame(asset, targetFrame)}
                     title={`Click to place "${asset.name}" in Frame ${targetFrame}, or drag onto any frame`}
                     className={`w-[64px] h-[112px] rounded-xl overflow-hidden border transition-transform duration-150 hover:scale-[1.03] active:scale-[0.98] studio-focus-ring ${
@@ -362,6 +362,7 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
 
                   <button
                     type="button"
+                    draggable={false}
                     onClick={() => onRemoveAsset(asset.id)}
                     aria-label={`Remove ${asset.name}`}
                     className="absolute -top-1.5 -right-1.5 w-6 h-6 before:content-[''] before:absolute before:-inset-2.5 rounded-full bg-neutral-900/95 text-white border border-white/25 inline-flex items-center justify-center opacity-0 [@media(hover:none)]:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity studio-focus-ring"

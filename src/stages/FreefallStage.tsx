@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { FrameOverride } from '../types/assets';
 import { BezelFinishId, FreefallRotation, FreefallSceneId } from '../types/studio';
+import {
+  setFreefallInteracting,
+  setFreefallRotation,
+  useFreefallInteracting,
+  useFreefallRotation,
+} from '../utils/freefallStore';
 import { computeStudioLighting } from '../utils/studioLighting';
 import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 
@@ -129,54 +135,49 @@ interface SideRailButtonProps {
 /**
  * True extruded 3D metallic hardware button mounted directly onto a side titanium rail.
  */
-const SideRailButton: React.FC<SideRailButtonProps> = ({
-  topPx,
-  heightPx,
-  palette,
-  glintOpacity,
-}) => (
-  <div
-    aria-hidden="true"
-    style={{
-      position: 'absolute',
-      left: '50%',
-      top: `${topPx}px`,
-      width: '12px',
-      height: `${heightPx}px`,
-      transform: 'translateX(-50%)',
-      transformStyle: 'preserve-3d',
-      pointerEvents: 'none',
-    }}
-  >
-    {/* Extruded button body depth */}
-    {[1, 2, 3].map((z) => (
-      <span
-        key={z}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          borderRadius: '6px',
-          background:
-            z === 3
-              ? `linear-gradient(180deg, rgba(255,255,255,${(glintOpacity * 0.45).toFixed(3)}) 0%, rgba(255,255,255,0) 42%, rgba(216,231,255,${(glintOpacity * 0.25).toFixed(3)}) 100%), ${palette.buttonFace}`
-              : palette.buttonWall,
-          boxShadow:
-            z === 3
-              ? `inset 0 0 0 1px ${palette.buttonRim}, 0 2px 5px rgba(0, 0, 0, 0.45)`
-              : '0 0 0 0.5px rgba(0, 0, 0, 0.35)',
-          transform: `translateZ(${z}px)`,
-        }}
-      />
-    ))}
-  </div>
+const SideRailButton: React.FC<SideRailButtonProps> = React.memo(
+  ({ topPx, heightPx, palette, glintOpacity }) => (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        left: '50%',
+        top: `${topPx}px`,
+        width: '12px',
+        height: `${heightPx}px`,
+        transform: 'translateX(-50%)',
+        transformStyle: 'preserve-3d',
+        pointerEvents: 'none',
+      }}
+    >
+      {/* Extruded button body depth */}
+      {[1, 2, 3].map((z) => (
+        <span
+          key={z}
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: '6px',
+            background:
+              z === 3
+                ? `linear-gradient(180deg, rgba(255,255,255,${(glintOpacity * 0.45).toFixed(3)}) 0%, rgba(255,255,255,0) 42%, rgba(216,231,255,${(glintOpacity * 0.25).toFixed(3)}) 100%), ${palette.buttonFace}`
+                : palette.buttonWall,
+            boxShadow:
+              z === 3
+                ? `inset 0 0 0 1px ${palette.buttonRim}, 0 2px 5px rgba(0, 0, 0, 0.45)`
+                : '0 0 0 0.5px rgba(0, 0, 0, 0.35)',
+            transform: `translateZ(${z}px)`,
+          }}
+        />
+      ))}
+    </div>
+  )
 );
+
+SideRailButton.displayName = 'SideRailButton';
 
 interface FreefallStageProps {
   scene: FreefallSceneId;
-  rotation: FreefallRotation;
-  isInteracting: boolean;
-  onChangeRotation: (next: FreefallRotation) => void;
-  onInteractingChange: (active: boolean) => void;
   showBezel: boolean;
   bezelFinish: BezelFinishId;
   backgroundTone: number;
@@ -197,10 +198,6 @@ interface FreefallStageProps {
 export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
   ({
     scene,
-    rotation,
-    isInteracting,
-    onChangeRotation,
-    onInteractingChange,
     showBezel,
     bezelFinish,
     backgroundTone,
@@ -217,6 +214,8 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
     onClearOverride,
     onOpenAssetTray,
   }) => {
+    const rotation = useFreefallRotation();
+    const isInteracting = useFreefallInteracting();
     const isPixel11Pro = scene === 'freefall-pixel-11-pro';
     const palette = CHASSIS_PALETTES[bezelFinish];
     const rotationRef = useRef(rotation);
@@ -276,7 +275,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
         const flushRotation = () => {
           pendingRafId = null;
           if (pendingRotation) {
-            onChangeRotation(pendingRotation);
+            setFreefallRotation(pendingRotation);
             pendingRotation = null;
           }
         };
@@ -288,7 +287,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
           if (!hasMoved) {
             if (Math.hypot(dx, dy) < 6) return;
             hasMoved = true;
-            onInteractingChange(true);
+            setFreefallInteracting(true);
           }
 
           pendingRotation = moveEvent.shiftKey
@@ -314,7 +313,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
             pendingRafId = null;
           }
           if (pendingRotation) {
-            onChangeRotation(pendingRotation);
+            setFreefallRotation(pendingRotation);
             pendingRotation = null;
           }
           if (hasMoved) {
@@ -327,7 +326,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
               suppressNextClickRef.current = false;
               suppressClickTimerRef.current = null;
             }, 300);
-            onInteractingChange(false);
+            setFreefallInteracting(false);
           }
           window.removeEventListener('pointermove', handlePointerMove);
           window.removeEventListener('pointerup', finishDrag);
@@ -348,7 +347,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
           pendingRotation = null;
           if (hasMoved) {
             hasMoved = false;
-            onInteractingChange(false);
+            setFreefallInteracting(false);
           }
           window.removeEventListener('pointermove', handlePointerMove);
           window.removeEventListener('pointerup', finishDrag);
@@ -356,7 +355,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
           window.removeEventListener('blur', finishDrag);
         };
       },
-      [isCapturing, onChangeRotation, onInteractingChange]
+      [isCapturing]
     );
 
     const frontDepth = showBezel ? BEZEL_HALF_DEPTH_PX : FRAMELESS_HALF_DEPTH_PX;
@@ -379,6 +378,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
         ),
       [rotation.x, rotation.y, rotation.z, bezelFinish, backgroundTone, isTransparentBackdrop]
     );
+    const quantizedButtonGlint = Math.round(lighting.buttonGlintOpacity * 50) / 50;
     const isRearVisible = lighting.frontFacingZ <= 0.12;
     const isFrontGlassVisible = lighting.frontFacingZ >= -0.12;
     const transformStr = `rotateZ(${rotation.z}deg) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`;
@@ -414,17 +414,17 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
             isInteracting ? 'relative' : 'relative transition-transform duration-300 ease-out'
           }
         >
-          {/* GPU-composited directional drop shadow plane (avoids per-frame 62px box-shadow re-rasterization) */}
+          {/* GPU-composited directional radial-gradient shadow plane (zero filter:blur shader passes & WebKit preserve-3d safe) */}
           {!(isTransparentBackdrop && isCapturing) && (
             <div
               aria-hidden="true"
               style={{
                 position: 'absolute',
-                inset: 0,
-                borderRadius: sliceRadius,
-                backgroundColor: '#000000',
+                inset: '-56px',
+                borderRadius: '96px',
+                background:
+                  'radial-gradient(ellipse 68% 72% at 50% 50%, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.62) 48%, rgba(0, 0, 0, 0.22) 72%, rgba(0, 0, 0, 0) 100%)',
                 opacity: lighting.castShadowOffset.alpha,
-                filter: 'blur(34px)',
                 transform: `translate3d(${lighting.castShadowOffset.x}px, ${lighting.castShadowOffset.y}px, ${backDepth - 4}px)`,
                 pointerEvents: 'none',
               }}
@@ -507,19 +507,19 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
                       topPx={74}
                       heightPx={32}
                       palette={palette}
-                      glintOpacity={lighting.buttonGlintOpacity}
+                      glintOpacity={quantizedButtonGlint}
                     />
                     <SideRailButton
                       topPx={126}
                       heightPx={62}
                       palette={palette}
-                      glintOpacity={lighting.buttonGlintOpacity}
+                      glintOpacity={quantizedButtonGlint}
                     />
                     <SideRailButton
                       topPx={204}
                       heightPx={62}
                       palette={palette}
-                      glintOpacity={lighting.buttonGlintOpacity}
+                      glintOpacity={quantizedButtonGlint}
                     />
                   </>
                 )}
@@ -560,13 +560,13 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
                       topPx={148}
                       heightPx={54}
                       palette={palette}
-                      glintOpacity={lighting.buttonGlintOpacity}
+                      glintOpacity={quantizedButtonGlint}
                     />
                     <SideRailButton
                       topPx={224}
                       heightPx={114}
                       palette={palette}
-                      glintOpacity={lighting.buttonGlintOpacity}
+                      glintOpacity={quantizedButtonGlint}
                     />
                   </>
                 ) : (
@@ -576,7 +576,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
                       topPx={152}
                       heightPx={86}
                       palette={palette}
-                      glintOpacity={lighting.buttonGlintOpacity}
+                      glintOpacity={quantizedButtonGlint}
                     />
                     <span
                       style={{

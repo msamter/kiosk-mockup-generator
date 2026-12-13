@@ -193,7 +193,7 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
                       : 'Switch image to fill watch'
                   }
                   title={override.fit === 'cover' ? 'Fit entire image' : 'Fill watch display'}
-                  className="relative before:content-[''] before:absolute before:-inset-1.5 w-9 h-9 rounded-full bg-black/78 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/92 transition-colors studio-focus-ring"
+                  className="relative before:content-[''] before:absolute before:-inset-1.5 w-9 h-9 rounded-full bg-black/85 text-white border border-white/15 inline-flex items-center justify-center hover:bg-black/95 transition-colors studio-focus-ring"
                 >
                   {override.fit === 'cover' ? (
                     <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -209,7 +209,7 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
                   }}
                   aria-label={`Clear Apple Watch frame ${frameIndex}`}
                   title="Clear watch display"
-                  className="relative before:content-[''] before:absolute before:-inset-1.5 w-9 h-9 rounded-full bg-black/78 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/92 transition-colors studio-focus-ring"
+                  className="relative before:content-[''] before:absolute before:-inset-1.5 w-9 h-9 rounded-full bg-black/85 text-white border border-white/15 inline-flex items-center justify-center hover:bg-black/95 transition-colors studio-focus-ring"
                 >
                   <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>

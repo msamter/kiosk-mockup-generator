@@ -221,7 +221,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
                       : 'Switch image to fill display'
                   }
                   title={override.fit === 'cover' ? 'Fit entire image' : 'Fill screen'}
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/75 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/90 transition-colors studio-focus-ring"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/85 text-white border border-white/15 inline-flex items-center justify-center hover:bg-black/95 transition-colors studio-focus-ring"
                 >
                   {override.fit === 'cover' ? (
                     <Minimize2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -237,7 +237,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
                   }}
                   aria-label="Clear desktop display"
                   title="Clear display"
-                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/75 text-white border border-white/15 backdrop-blur-md inline-flex items-center justify-center hover:bg-black/90 transition-colors studio-focus-ring"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-black/85 text-white border border-white/15 inline-flex items-center justify-center hover:bg-black/95 transition-colors studio-focus-ring"
                 >
                   <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
