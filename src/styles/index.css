@@ -258,12 +258,37 @@
   filter: url(#studio-splash-dissolve-filter);
 }
 
-/* Crisp screen surface text & media rendering across scaled grids */
+/* Crisp screen surface typography, vector icons, media & iframe bounds across every smartphone frame */
 .studio-screen-surface {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-variant-numeric: tabular-nums;
+  background-clip: padding-box;
+}
+
+.studio-screen-surface svg {
+  shape-rendering: geometricPrecision;
+}
+
+.studio-screen-surface iframe {
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+/* Smooth anti-aliased edge compositing for rotated & 3D-transformed smartphone bezels/screens */
+.studio-edge-aa {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  background-clip: padding-box;
+  outline: 1px solid transparent;
+}
+
+/* Crisp bezel shell styling for static flat 2D frames (avoids forced translateZ(0) layer blur on text & iframes) */
+.studio-bezel-aa {
+  background-clip: padding-box;
+  outline: 1px solid transparent;
 }
 
 /* Off-screen rendering deferral for large multi-frame smartphone grids (exact intrinsic dimensions prevent layout shift) */

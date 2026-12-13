@@ -147,7 +147,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
     const isDenseWall = visibleCount >= 8;
     const isUltraDenseWall = visibleCount >= 16;
 
-    const renderPhone = (frameNum: number) => (
+    const renderPhone = (frameNum: number, isTransformed = false) => (
       <SmartphoneMockup
         key={`frame-${frameNum}`}
         frameIndex={frameNum}
@@ -164,6 +164,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
         hideSideButtons={isUltraDenseWall}
         screenWidthPx={nativePhoneScreen?.width}
         screenHeightPx={nativePhoneScreen?.height}
+        isTransformed={isTransformed}
         onSelectFrame={onSelectFrame}
         onAssignAssetId={onAssignAssetId}
         onDropFilesOnFrame={onDropFilesOnFrame}
@@ -173,26 +174,38 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       />
     );
 
+    const buildItemTransform = (offsetY: number, rotateDeg: number): string | undefined => {
+      const roundedY = Math.round(offsetY);
+      const parts: string[] = [];
+      if (roundedY !== 0) parts.push(`translateY(${roundedY}px)`);
+      if (rotateDeg !== 0) parts.push(`rotate(${rotateDeg}deg)`);
+      return parts.length > 0 ? parts.join(' ') : undefined;
+    };
+
     if (isAngleScene(activeScene)) {
       const layout = ANGLE_SCENE_LAYOUTS[activeScene];
+      const isRotated = layout.rotateDeg !== 0;
       return (
         <div
           style={{
-            transform: layout.rotateDeg !== 0 ? `rotate(${layout.rotateDeg}deg)` : undefined,
+            transform: isRotated ? `rotate(${layout.rotateDeg}deg)` : undefined,
           }}
           className={`flex flex-row items-center justify-center transition-[transform,opacity] duration-200 ease-out ${layout.columnGapClass}`}
         >
-          {layout.columns.map((column, colIdx) => (
-            <div
-              key={`angle-col-${colIdx}`}
-              style={{
-                transform: column.offsetY !== 0 ? `translateY(${column.offsetY}px)` : undefined,
-              }}
-              className={`flex flex-col items-center shrink-0 transition-transform duration-200 ease-out ${layout.rowGapClass}`}
-            >
-              {column.frames.map(renderPhone)}
-            </div>
-          ))}
+          {layout.columns.map((column, colIdx) => {
+            const colOffsetY = Math.round(column.offsetY);
+            return (
+              <div
+                key={`angle-col-${colIdx}`}
+                style={{
+                  transform: colOffsetY !== 0 ? `translateY(${colOffsetY}px)` : undefined,
+                }}
+                className={`flex flex-col items-center shrink-0 transition-transform duration-200 ease-out ${layout.rowGapClass}`}
+              >
+                {column.frames.map((frameNum) => renderPhone(frameNum, isRotated))}
+              </div>
+            );
+          })}
         </div>
       );
     }
@@ -225,11 +238,11 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
                     style={{
                       marginLeft: idx === 0 ? 0 : effectiveItemGapPx,
                       zIndex: item.zIndex,
-                      transform: `translateY(${item.offsetY}px) rotate(${item.rotateDeg}deg)`,
+                      transform: buildItemTransform(item.offsetY, item.rotateDeg),
                     }}
                     className="relative shrink-0 transition-transform duration-200 ease-out"
                   >
-                    {renderPhone(item.frame)}
+                    {renderPhone(item.frame, item.rotateDeg !== 0)}
                   </div>
                 ))}
               </div>
@@ -246,11 +259,11 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
               style={{
                 marginLeft: idx === 0 ? 0 : effectiveItemGapPx,
                 zIndex: item.zIndex,
-                transform: `translateY(${item.offsetY}px) rotate(${item.rotateDeg}deg)`,
+                transform: buildItemTransform(item.offsetY, item.rotateDeg),
               }}
               className="relative shrink-0 transition-transform duration-200 ease-out"
             >
-              {renderPhone(item.frame)}
+              {renderPhone(item.frame, item.rotateDeg !== 0)}
             </div>
           ))}
         </div>
@@ -502,14 +515,14 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
               key={`grid-row-${rowIdx}`}
               className={`flex flex-row items-center justify-center ${responsiveGrid.gapClass}`}
             >
-              {rowFrames.map(renderPhone)}
+              {rowFrames.map((frameNum) => renderPhone(frameNum))}
             </div>
           ))}
         </div>
       );
     }
 
-    return <>{visibleFrames.map(renderPhone)}</>;
+    return <>{visibleFrames.map((frameNum) => renderPhone(frameNum))}</>;
   }
 );
 

@@ -36,6 +36,7 @@ import {
   OVERLAY_BASE_STYLE,
   OVERLAY_GLARE_STYLE,
   OVERLAY_SCREEN_HEIGHT,
+  OVERLAY_SCREEN_RADIUS,
   OVERLAY_SCREEN_WIDTH,
   WebGLErrorBoundary,
   createSoftContactShadowPlane,
@@ -179,10 +180,13 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
         return;
       }
 
+      const getTargetDpr = () =>
+        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 3);
+
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(getTargetDpr());
       renderer.setSize(STAGE_WIDTH, STAGE_HEIGHT, false);
       renderer.setClearColor(0x000000, 0);
       renderer.shadowMap.enabled = !isSoftwareGl;
@@ -219,7 +223,7 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
       threeScene.add(phonePivot);
 
       // High-DPI sRGB Screen Artwork Texture Controller
-      const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const maxAnisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
       const screenController = createScreenCanvasTexture(maxAnisotropy, isSoftwareGl);
 
       // Build zero-404 procedural flagship smartphone model
@@ -366,8 +370,18 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
         setContextLost(false);
         requestRender();
       };
+      const handlePixelRatioResize = () => {
+        screenController.syncDpr();
+        const nextDpr = getTargetDpr();
+        if (renderer.getPixelRatio() !== nextDpr) {
+          renderer.setPixelRatio(nextDpr);
+          renderer.setSize(STAGE_WIDTH, STAGE_HEIGHT, false);
+          requestRender();
+        }
+      };
       canvas.addEventListener('webglcontextlost', handleContextLost, false);
       canvas.addEventListener('webglcontextrestored', handleContextRestored, false);
+      window.addEventListener('resize', handlePixelRatioResize, { passive: true });
 
       engineRef.current = {
         scene: threeScene,
@@ -401,6 +415,7 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
         window.clearTimeout(syncTimerId);
         canvas.removeEventListener('webglcontextlost', handleContextLost);
         canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+        window.removeEventListener('resize', handlePixelRatioResize);
 
         if (engineRef.current?.modelHandle) {
           phonePivot.remove(engineRef.current.modelHandle.root);
@@ -733,27 +748,32 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
           <div
             ref={screenOverlayRef}
             style={OVERLAY_BASE_STYLE}
-            className={`studio-screen-surface absolute top-0 left-0 z-10 overflow-hidden bg-[#0a0a0c] will-change-transform opacity-0 invisible data-[projected=true]:opacity-100 data-[projected=true]:visible ${
+            className={`studio-screen-surface studio-edge-aa absolute top-0 left-0 z-10 overflow-hidden bg-[#0a0a0c] ${
+              isInteracting ? 'will-change-transform' : ''
+            } opacity-0 invisible data-[projected=true]:opacity-100 data-[projected=true]:visible ${
               allowIframeInteraction ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
             {activeOverride ? (
-              <img
-                src={activeOverride.objectUrl}
-                alt={activeOverride.name}
-                width={OVERLAY_SCREEN_WIDTH}
-                height={OVERLAY_SCREEN_HEIGHT}
-                loading="eager"
-                decoding="async"
-                draggable={false}
-                className={`block w-full h-full object-center pointer-events-none select-none ${
-                  activeOverride.fit === 'contain'
-                    ? 'object-contain bg-[#0a0a0c]'
-                    : 'object-cover'
-                }`}
-              />
+              <div className="w-full h-full flex items-center justify-center overflow-hidden bg-[#0a0a0c]">
+                <img
+                  src={activeOverride.objectUrl}
+                  alt={activeOverride.name}
+                  width={activeOverride.fit === 'cover' ? OVERLAY_SCREEN_WIDTH : undefined}
+                  height={activeOverride.fit === 'cover' ? OVERLAY_SCREEN_HEIGHT : undefined}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  draggable={false}
+                  className={
+                    activeOverride.fit === 'contain'
+                      ? 'block max-w-full max-h-full w-auto h-auto object-contain object-center pointer-events-none select-none'
+                      : 'block w-full h-full object-cover object-center pointer-events-none select-none'
+                  }
+                />
+              </div>
             ) : effectiveIframeSrc ? (
-              <>
+              <div className="relative w-full h-full overflow-hidden bg-[#0a0a0c]">
                 <iframe
                   key={iframeKey}
                   src={effectiveIframeSrc}
@@ -763,8 +783,12 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
                   onLoad={handleIframeLoad}
                   onError={handleIframeError}
                   referrerPolicy="no-referrer"
-                  style={{ colorScheme: 'dark' }}
-                  className={`block w-full h-full border-0 bg-[#0a0a0c] ${
+                  style={{
+                    colorScheme: 'dark',
+                    width: `${OVERLAY_SCREEN_WIDTH}px`,
+                    height: `${OVERLAY_SCREEN_HEIGHT}px`,
+                  }}
+                  className={`block w-full h-full max-w-full max-h-full border-0 bg-[#0a0a0c] overflow-hidden ${
                     allowIframeInteraction ? 'pointer-events-auto' : 'pointer-events-none'
                   }`}
                   sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
@@ -811,7 +835,7 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
                     </div>
                   </div>
                 )}
-              </>
+              </div>
             ) : null}
 
             {/* Subtle studio OLED glass glare */}
@@ -821,14 +845,50 @@ const Dynamic2CanvasStage: React.FC<Dynamic2StageProps> = React.memo(
               className="pointer-events-none absolute inset-0 z-20"
             />
 
-            {/* Matching Dynamic Island pill aligned to smartphoneModel.ts */}
+            {/* Vector-precision inner screen hairline matching concentric 3D bezel opening */}
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${OVERLAY_SCREEN_WIDTH} ${OVERLAY_SCREEN_HEIGHT}`}
+              shapeRendering="geometricPrecision"
+              className="pointer-events-none absolute inset-0 z-20 w-full h-full"
+            >
+              <rect
+                x="0.5"
+                y="0.5"
+                width={OVERLAY_SCREEN_WIDTH - 1}
+                height={OVERLAY_SCREEN_HEIGHT - 1}
+                rx={Math.max(0, OVERLAY_SCREEN_RADIUS - 0.5)}
+                ry={Math.max(0, OVERLAY_SCREEN_RADIUS - 0.5)}
+                fill="none"
+                stroke="rgba(255, 255, 255, 0.08)"
+                strokeWidth="1"
+              />
+            </svg>
+
+            {/* Anti-aliased geometricPrecision Dynamic Island pill aligned to smartphoneModel.ts */}
             {showBezel && (
-              <div
+              <svg
                 aria-hidden="true"
-                className="pointer-events-none absolute top-[21px] left-1/2 -translate-x-1/2 z-30 w-[90px] h-[26px] rounded-full bg-[#020203] flex items-center justify-end pr-[10px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]"
+                width="90"
+                height="26"
+                viewBox="0 0 90 26"
+                shapeRendering="geometricPrecision"
+                className="pointer-events-none absolute top-[21px] left-1/2 -translate-x-1/2 z-30 block overflow-visible"
               >
-                <span className="w-[10px] h-[10px] rounded-full bg-[#0d1526] ring-1 ring-white/10 shadow-[inset_0_0_4px_rgba(136,168,255,0.45)]" />
-              </div>
+                <rect
+                  x="0.5"
+                  y="0.5"
+                  width="89"
+                  height="25"
+                  rx="12.5"
+                  ry="12.5"
+                  fill="#020203"
+                  stroke="rgba(255, 255, 255, 0.08)"
+                  strokeWidth="0.9"
+                />
+                <circle cx="75" cy="13" r="5" fill="#0d1526" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="0.8" />
+                <circle cx="73.5" cy="11.5" r="1.6" fill="rgba(136, 168, 255, 0.48)" />
+              </svg>
             )}
           </div>
         )}

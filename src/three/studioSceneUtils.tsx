@@ -11,8 +11,8 @@ export const OVERLAY_SCREEN_WIDTH = 360;
 export const OVERLAY_SCREEN_HEIGHT = Math.round(
   (OVERLAY_SCREEN_WIDTH * PHONE_SCREEN_DIMS.height) / PHONE_SCREEN_DIMS.width
 );
-export const OVERLAY_SCREEN_RADIUS = Math.round(
-  (OVERLAY_SCREEN_WIDTH * PHONE_SCREEN_DIMS.cornerRadius) / PHONE_SCREEN_DIMS.width
+export const OVERLAY_SCREEN_RADIUS = Number(
+  ((OVERLAY_SCREEN_WIDTH * PHONE_SCREEN_DIMS.cornerRadius) / PHONE_SCREEN_DIMS.width).toFixed(2)
 );
 
 export const OVERLAY_BASE_STYLE: React.CSSProperties = {
@@ -22,6 +22,10 @@ export const OVERLAY_BASE_STYLE: React.CSSProperties = {
   transformOrigin: '0 0',
   colorScheme: 'dark',
   isolation: 'isolate',
+  backfaceVisibility: 'hidden',
+  WebkitBackfaceVisibility: 'hidden',
+  backgroundClip: 'padding-box',
+  outline: '1px solid transparent',
 };
 
 export const OVERLAY_GLARE_STYLE: React.CSSProperties = {

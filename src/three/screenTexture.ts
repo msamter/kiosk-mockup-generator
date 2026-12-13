@@ -2,17 +2,20 @@ import * as THREE from 'three';
 import { FrameOverride } from '../types/assets';
 import { PHONE_SCREEN_DIMS, SmartphoneVariantId } from './smartphoneModel';
 
+export interface ScreenTextureUpdateParams {
+  override: FrameOverride | undefined;
+  customUrl: string | null;
+  colorway: SmartphoneVariantId;
+  isCapturing: boolean;
+  flipY: boolean;
+  frameIndex?: number;
+  onTextureUpdated: () => void;
+}
+
 export interface ScreenCanvasTextureController {
   readonly texture: THREE.CanvasTexture;
-  update: (params: {
-    override: FrameOverride | undefined;
-    customUrl: string | null;
-    colorway: SmartphoneVariantId;
-    isCapturing: boolean;
-    flipY: boolean;
-    frameIndex?: number;
-    onTextureUpdated: () => void;
-  }) => void;
+  update: (params: ScreenTextureUpdateParams) => void;
+  syncDpr: () => void;
   dispose: () => void;
 }
 
@@ -47,6 +50,11 @@ const COLORWAY_ACCENTS: Record<
   },
 };
 
+function getScreenCanvasDpr(isSoftwareGl: boolean): number {
+  if (isSoftwareGl || typeof window === 'undefined') return 1;
+  return Math.min(window.devicePixelRatio || 1, 3);
+}
+
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -65,15 +73,23 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+function prepareDprContext(ctx: CanvasRenderingContext2D, dpr: number): void {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+}
+
 function drawDefaultScreen(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
+  dpr: number,
   colorway: SmartphoneVariantId,
   customUrl: string | null,
   isCapturing: boolean,
   frameIndex?: number
 ): void {
+  prepareDprContext(ctx, dpr);
   const accent = COLORWAY_ACCENTS[colorway];
 
   // Deep OLED studio canvas
@@ -114,7 +130,7 @@ function drawDefaultScreen(
   // Fine precision studio grid lines
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.032)';
-  ctx.lineWidth = Math.max(1, width / 540);
+  ctx.lineWidth = Math.max(0.75, width / 540);
   const step = Math.round(width / 8);
   for (let x = step; x < width; x += step) {
     ctx.beginPath();
@@ -133,7 +149,7 @@ function drawDefaultScreen(
   // Minimal geometric studio ring emblem
   ctx.save();
   ctx.strokeStyle = accent.ring;
-  ctx.lineWidth = Math.max(1.5, width / 360);
+  ctx.lineWidth = Math.max(1.25, width / 360);
   ctx.beginPath();
   ctx.arc(width * 0.5, height * 0.44, width * 0.21, 0, Math.PI * 2);
   ctx.stroke();
@@ -166,7 +182,7 @@ function drawDefaultScreen(
   ctx.fillStyle = 'rgba(18, 19, 24, 0.76)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = Math.max(1.5, width / 420);
+  ctx.lineWidth = Math.max(1, width / 420);
   ctx.stroke();
 
   const titleSize = Math.round(width * 0.046);
@@ -196,9 +212,11 @@ function drawImageArtwork(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
+  dpr: number,
   image: HTMLImageElement,
   fit: 'cover' | 'contain'
 ): void {
+  prepareDprContext(ctx, dpr);
   ctx.fillStyle = '#070709';
   ctx.fillRect(0, 0, width, height);
 
@@ -206,20 +224,19 @@ function drawImageArtwork(
   const imgH = image.naturalHeight || image.height;
   if (imgW <= 0 || imgH <= 0) return;
 
-  // Use the physical 3D OLED screen aspect ratio so UV mapping (0..1) has zero aspect distortion
-  const targetAspect = PHYSICAL_SCREEN_ASPECT;
+  // Logical canvas matches PHYSICAL_SCREEN_ASPECT so UV mapping (0..1) has zero aspect distortion
+  const targetAspect = width / height;
   const imgAspect = imgW / imgH;
 
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-
   if (fit === 'contain') {
-    let drawW = width;
-    let drawH = height;
-    if (imgAspect > targetAspect) {
-      drawH = height * (targetAspect / imgAspect);
-    } else {
-      drawW = width * (imgAspect / targetAspect);
+    // Avoid upscaling low-resolution thumbnails beyond their native logical pixel bounds
+    const maxW = Math.min(width, imgW);
+    const maxH = Math.min(height, imgH);
+    let drawW = maxW;
+    let drawH = drawW / imgAspect;
+    if (drawH > maxH) {
+      drawH = maxH;
+      drawW = drawH * imgAspect;
     }
     const dx = (width - drawW) / 2;
     const dy = (height - drawH) / 2;
@@ -246,13 +263,16 @@ export function createScreenCanvasTexture(
   maxAnisotropy: number,
   isSoftwareGl: boolean
 ): ScreenCanvasTextureController {
-  // Power-of-two backing for fast GPU upload & mipmaps (full-res artwork/iframes render on the 3D-projected DOM plane)
-  const width = isSoftwareGl ? 256 : 512;
-  const height = isSoftwareGl ? 512 : 1024;
+  // Exact physical OLED aspect ratio (1.44 : 3.06) scaled by DPR (up to 3x) with locked logical CSS size
+  const logicalWidth = isSoftwareGl ? 256 : 512;
+  const logicalHeight = Math.round(logicalWidth / PHYSICAL_SCREEN_ASPECT);
+  let activeDpr = getScreenCanvasDpr(isSoftwareGl);
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.style.width = `${logicalWidth}px`;
+  canvas.style.height = `${logicalHeight}px`;
+  canvas.width = Math.round(logicalWidth * activeDpr);
+  canvas.height = Math.round(logicalHeight * activeDpr);
   const ctx = canvas.getContext('2d');
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -266,6 +286,7 @@ export function createScreenCanvasTexture(
 
   let loadToken = 0;
   let activeImage: HTMLImageElement | null = null;
+  let lastParams: ScreenTextureUpdateParams | null = null;
   let disposed = false;
 
   const cancelPendingImage = () => {
@@ -278,54 +299,88 @@ export function createScreenCanvasTexture(
     }
   };
 
+  const renderParams = (params: ScreenTextureUpdateParams) => {
+    if (disposed || !ctx) return;
+
+    lastParams = params;
+    cancelPendingImage();
+    texture.flipY = params.flipY;
+
+    if (!params.override?.objectUrl) {
+      drawDefaultScreen(
+        ctx,
+        logicalWidth,
+        logicalHeight,
+        activeDpr,
+        params.colorway,
+        params.customUrl,
+        params.isCapturing,
+        params.frameIndex
+      );
+      texture.needsUpdate = true;
+      params.onTextureUpdated();
+      return;
+    }
+
+    const currentToken = ++loadToken;
+    const img = new Image();
+    img.decoding = 'async';
+    if (/^https?:/i.test(params.override.objectUrl)) {
+      img.crossOrigin = 'anonymous';
+    }
+    activeImage = img;
+    const fit = params.override.fit;
+
+    const handleLoaded = () => {
+      if (disposed || currentToken !== loadToken) return;
+      activeImage = null;
+      drawImageArtwork(ctx, logicalWidth, logicalHeight, activeDpr, img, fit);
+      texture.needsUpdate = true;
+      params.onTextureUpdated();
+    };
+
+    img.onload = handleLoaded;
+
+    img.onerror = () => {
+      if (disposed || currentToken !== loadToken) return;
+      activeImage = null;
+      drawDefaultScreen(
+        ctx,
+        logicalWidth,
+        logicalHeight,
+        activeDpr,
+        params.colorway,
+        params.customUrl,
+        params.isCapturing,
+        params.frameIndex
+      );
+      texture.needsUpdate = true;
+      params.onTextureUpdated();
+    };
+
+    img.src = params.override.objectUrl;
+    if (img.complete && img.naturalWidth > 0) {
+      handleLoaded();
+    }
+  };
+
   return {
     texture,
-    update({ override, customUrl, colorway, isCapturing, flipY, frameIndex, onTextureUpdated }) {
-      if (disposed || !ctx) return;
-
-      cancelPendingImage();
-      texture.flipY = flipY;
-
-      if (!override?.objectUrl) {
-        drawDefaultScreen(ctx, width, height, colorway, customUrl, isCapturing, frameIndex);
-        texture.needsUpdate = true;
-        onTextureUpdated();
-        return;
-      }
-
-      const currentToken = ++loadToken;
-      const img = new Image();
-      img.decoding = 'async';
-      if (/^https?:/i.test(override.objectUrl)) {
-        img.crossOrigin = 'anonymous';
-      }
-      activeImage = img;
-
-      const handleLoaded = () => {
-        if (disposed || currentToken !== loadToken) return;
-        activeImage = null;
-        drawImageArtwork(ctx, width, height, img, override.fit);
-        texture.needsUpdate = true;
-        onTextureUpdated();
-      };
-
-      img.onload = handleLoaded;
-
-      img.onerror = () => {
-        if (disposed || currentToken !== loadToken) return;
-        activeImage = null;
-        drawDefaultScreen(ctx, width, height, colorway, customUrl, isCapturing, frameIndex);
-        texture.needsUpdate = true;
-        onTextureUpdated();
-      };
-
-      img.src = override.objectUrl;
-      if (img.complete && img.naturalWidth > 0) {
-        handleLoaded();
+    update: renderParams,
+    syncDpr() {
+      if (disposed) return;
+      const nextDpr = getScreenCanvasDpr(isSoftwareGl);
+      if (nextDpr === activeDpr) return;
+      activeDpr = nextDpr;
+      canvas.width = Math.round(logicalWidth * activeDpr);
+      canvas.height = Math.round(logicalHeight * activeDpr);
+      if (lastParams) {
+        renderParams(lastParams);
       }
     },
     dispose() {
       disposed = true;
+      lastParams = null;
       cancelPendingImage();
       texture.dispose();
       canvas.width = 0;

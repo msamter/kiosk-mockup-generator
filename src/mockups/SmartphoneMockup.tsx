@@ -40,7 +40,12 @@ interface SmartphoneMockupProps {
   frontCutout?: 'island' | 'compact-island' | 'punch-hole';
   screenWidthPx?: number;
   screenHeightPx?: number;
+  isTransformed?: boolean;
 }
+
+const OUTER_BEZEL_PAD_PX = 3;
+const INNER_BEZEL_PAD_PX = 4;
+const TOTAL_BEZEL_EXTRA_PX = (OUTER_BEZEL_PAD_PX + INNER_BEZEL_PAD_PX) * 2;
 
 export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
   ({
@@ -66,12 +71,17 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
     frontCutout = 'island',
     screenWidthPx = 360,
     screenHeightPx = 780,
+    isTransformed = false,
   }) => {
     const finish = BEZEL_FINISHES[bezelFinish];
-    const screenRadiusPx = showBezel ? Math.round((screenWidthPx / 360) * 40) : 32;
-    const innerBezelRadiusPx = screenRadiusPx + 4;
-    const outerChassisRadiusPx = screenRadiusPx + 7;
+    // Geometrically concentric radii: outerRadius = innerRadius + 3 = screenRadius + 7
+    const screenRadiusPx = Math.round((screenWidthPx / 360) * (showBezel ? 40 : 32));
+    const innerBezelRadiusPx = screenRadiusPx + INNER_BEZEL_PAD_PX;
+    const outerChassisRadiusPx = innerBezelRadiusPx + OUTER_BEZEL_PAD_PX;
+    const outerWidthPx = screenWidthPx + TOTAL_BEZEL_EXTRA_PX;
+    const outerHeightPx = screenHeightPx + TOTAL_BEZEL_EXTRA_PX;
     const isLightBackdrop = isTransparentBackdrop || backgroundTone >= 52;
+    const bezelLayerAaClass = isTransformed ? 'studio-edge-aa' : 'studio-bezel-aa';
 
     const deviceShadow = useMemo(
       () =>
@@ -103,6 +113,16 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
       const innerEdge = `inset 0 1px 0 ${topSpecular}, inset 0 -1px 0 rgba(0, 0, 0, 0.26)`;
       return deviceShadow ? `${deviceShadow}, ${innerEdge}` : innerEdge;
     }, [bezelFinish, deviceShadow]);
+
+    const outerRimStroke = useMemo(() => {
+      if (bezelFinish === 'silver') {
+        return isLightBackdrop ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.34)';
+      }
+      if (bezelFinish === 'grey') {
+        return isLightBackdrop ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 255, 255, 0.22)';
+      }
+      return isLightBackdrop ? 'rgba(0, 0, 0, 0.2)' : 'rgba(255, 255, 255, 0.14)';
+    }, [bezelFinish, isLightBackdrop]);
 
     const effectiveIframeSrc = !override && customUrl ? customUrl : null;
     const {
@@ -145,23 +165,29 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           height: `${screenHeightPx}px`,
           borderRadius: `${screenRadiusPx}px`,
         }}
-        className="studio-screen-surface relative aspect-[9/19.5] overflow-hidden bg-[#0a0a0c] select-none"
+        className={`studio-screen-surface ${
+          isTransformed ? 'studio-edge-aa' : ''
+        } relative aspect-[9/19.5] overflow-hidden bg-[#0a0a0c] select-none`}
       >
         {override ? (
           <>
-            <img
-              src={override.objectUrl}
-              alt={override.name}
-              width={screenWidthPx}
-              height={screenHeightPx}
-              loading="eager"
-              fetchPriority={lightweightShadow ? undefined : 'high'}
-              decoding="async"
-              draggable={false}
-              className={`block w-full h-full object-center ${
-                override.fit === 'contain' ? 'object-contain bg-[#0a0a0c]' : 'object-cover'
-              }`}
-            />
+            <div className="w-full h-full flex items-center justify-center overflow-hidden bg-[#0a0a0c]">
+              <img
+                src={override.objectUrl}
+                alt={override.name}
+                width={override.fit === 'cover' ? screenWidthPx : undefined}
+                height={override.fit === 'cover' ? screenHeightPx : undefined}
+                loading="eager"
+                fetchPriority={lightweightShadow ? undefined : 'high'}
+                decoding="async"
+                draggable={false}
+                className={
+                  override.fit === 'contain'
+                    ? 'block max-w-full max-h-full w-auto h-auto object-contain object-center select-none'
+                    : 'block w-full h-full object-cover object-center select-none'
+                }
+              />
+            </div>
 
             {!isCapturing && (
               <div
@@ -203,7 +229,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
             )}
           </>
         ) : effectiveIframeSrc ? (
-          <>
+          <div className="relative w-full h-full overflow-hidden bg-[#0a0a0c]">
             <iframe
               key={iframeKey}
               src={effectiveIframeSrc}
@@ -214,8 +240,12 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
               onLoad={handleIframeLoad}
               onError={handleIframeError}
               referrerPolicy="no-referrer"
-              style={{ colorScheme: 'dark' }}
-              className="w-full h-full border-0 bg-[#0a0a0c] block"
+              style={{
+                colorScheme: 'dark',
+                width: `${screenWidthPx}px`,
+                height: `${screenHeightPx}px`,
+              }}
+              className="w-full h-full max-w-full max-h-full border-0 bg-[#0a0a0c] block overflow-hidden"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
             />
 
@@ -259,7 +289,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                 </div>
               </div>
             )}
-          </>
+          </div>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center px-8 text-center bg-[radial-gradient(ellipse_at_50%_35%,#17171b_0%,#0c0c0e_68%,#08080a_100%)]">
             {!isCapturing && (
@@ -288,33 +318,91 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           </div>
         )}
 
-        {/* Minimal flagship front camera cutout seated inside top status safe zone (zero added top bezel) */}
+        {/* Anti-aliased geometricPrecision vector front camera cutout (zero stair-stepping at any scale or angle) */}
         {showBezel && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-[9px] left-1/2 -translate-x-1/2 z-20 flex items-center justify-center"
           >
             {frontCutout === 'punch-hole' ? (
-              <span className="w-[11px] h-[11px] rounded-full bg-[#040507] ring-1 ring-white/[0.08] shadow-[inset_0_1px_2px_rgba(0,0,0,0.95)] flex items-center justify-center">
-                <span className="w-[5px] h-[5px] rounded-full bg-[radial-gradient(circle_at_35%_32%,#2e3b5c_0%,#0b0f18_60%,#020305_100%)]" />
-              </span>
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                shapeRendering="geometricPrecision"
+                className="block overflow-visible"
+              >
+                <circle cx="6" cy="6" r="5.5" fill="#040507" stroke="rgba(255,255,255,0.09)" strokeWidth="0.75" />
+                <circle cx="6" cy="6" r="2.5" fill="#131c31" />
+                <circle cx="5.2" cy="5.1" r="0.9" fill="rgba(164,192,255,0.45)" />
+              </svg>
             ) : frontCutout === 'compact-island' ? (
-              <div className="w-[60px] h-[16px] rounded-full bg-[#050507] ring-1 ring-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.35)] flex items-center justify-end pr-[5px]">
-                <span className="w-[7px] h-[7px] rounded-full bg-[radial-gradient(circle_at_35%_32%,#2a3757_0%,#0a0d16_62%,#030406_100%)] ring-1 ring-white/12" />
-              </div>
+              <svg
+                width="60"
+                height="16"
+                viewBox="0 0 60 16"
+                shapeRendering="geometricPrecision"
+                className="block overflow-visible"
+              >
+                <rect
+                  x="0.5"
+                  y="0.5"
+                  width="59"
+                  height="15"
+                  rx="7.5"
+                  ry="7.5"
+                  fill="#050507"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="0.75"
+                />
+                <circle cx="51" cy="8" r="3.5" fill="#11192d" stroke="rgba(255,255,255,0.12)" strokeWidth="0.6" />
+                <circle cx="49.9" cy="6.9" r="1.15" fill="rgba(164,192,255,0.45)" />
+              </svg>
             ) : (
-              <div className="w-[66px] h-[17px] rounded-full bg-[#050507] ring-1 ring-white/[0.07] shadow-[0_1px_2px_rgba(0,0,0,0.35)] flex items-center justify-end pr-[5.5px]">
-                <span className="w-[7.5px] h-[7.5px] rounded-full bg-[radial-gradient(circle_at_35%_32%,#2a3757_0%,#0a0d16_62%,#030406_100%)] ring-1 ring-white/12" />
-              </div>
+              <svg
+                width="66"
+                height="17"
+                viewBox="0 0 66 17"
+                shapeRendering="geometricPrecision"
+                className="block overflow-visible"
+              >
+                <rect
+                  x="0.5"
+                  y="0.5"
+                  width="65"
+                  height="16"
+                  rx="8"
+                  ry="8"
+                  fill="#050507"
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="0.75"
+                />
+                <circle cx="56.5" cy="8.5" r="3.75" fill="#11192d" stroke="rgba(255,255,255,0.12)" strokeWidth="0.6" />
+                <circle cx="55.3" cy="7.3" r="1.2" fill="rgba(164,192,255,0.46)" />
+              </svg>
             )}
           </div>
         )}
 
-        {/* Razor-thin inner screen mask edge definition */}
-        <span
+        {/* Vector-precision inner screen mask edge definition (smooth rounded corners at any scale/angle) */}
+        <svg
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] ring-1 ring-inset ring-white/[0.06]"
-        />
+          viewBox={`0 0 ${screenWidthPx} ${screenHeightPx}`}
+          shapeRendering="geometricPrecision"
+          className="pointer-events-none absolute inset-0 z-10 w-full h-full"
+        >
+          <rect
+            x="0.5"
+            y="0.5"
+            width={screenWidthPx - 1}
+            height={screenHeightPx - 1}
+            rx={Math.max(0, screenRadiusPx - 0.5)}
+            ry={Math.max(0, screenRadiusPx - 0.5)}
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.075)"
+            strokeWidth="1"
+          />
+        </svg>
 
         {!isCapturing && isDragOver && (
           <div className="pointer-events-none absolute inset-0 z-40 rounded-[inherit] border-2 border-white/85 bg-black/55 backdrop-blur-[2px] flex items-center justify-center">
@@ -333,11 +421,30 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           style={{
+            borderRadius: `${screenRadiusPx}px`,
             boxShadow: deviceShadow || undefined,
           }}
-          className={`group/phone relative rounded-[32px] ring-1 ring-black/10 shrink-0 ${gridPerfClass} ${selectionRingClass}`}
+          className={`group/phone relative overflow-hidden shrink-0 ${bezelLayerAaClass} ${gridPerfClass} ${selectionRingClass}`}
         >
           {screenContent}
+          <svg
+            aria-hidden="true"
+            viewBox={`0 0 ${screenWidthPx} ${screenHeightPx}`}
+            shapeRendering="geometricPrecision"
+            className="pointer-events-none absolute inset-0 z-30 w-full h-full"
+          >
+            <rect
+              x="0.5"
+              y="0.5"
+              width={screenWidthPx - 1}
+              height={screenHeightPx - 1}
+              rx={Math.max(0, screenRadiusPx - 0.5)}
+              ry={Math.max(0, screenRadiusPx - 0.5)}
+              fill="none"
+              stroke={isLightBackdrop ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.12)'}
+              strokeWidth="1"
+            />
+          </svg>
         </div>
       );
     }
@@ -358,7 +465,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                 background: finish.buttonColor,
                 boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
               }}
-              className="pointer-events-none absolute -left-[2.5px] top-[15%] w-[2.5px] h-[26px] rounded-l-[2px]"
+              className="studio-edge-aa pointer-events-none absolute -left-[2.5px] top-[15%] w-[2.5px] h-[26px] rounded-l-[2px]"
             />
             <span
               aria-hidden="true"
@@ -366,7 +473,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                 background: finish.buttonColor,
                 boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
               }}
-              className="pointer-events-none absolute -left-[2.5px] top-[21%] w-[2.5px] h-[52px] rounded-l-[2px]"
+              className="studio-edge-aa pointer-events-none absolute -left-[2.5px] top-[21%] w-[2.5px] h-[52px] rounded-l-[2px]"
             />
             <span
               aria-hidden="true"
@@ -374,7 +481,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                 background: finish.buttonColor,
                 boxShadow: `inset 1px 0 0 ${finish.buttonHighlight}`,
               }}
-              className="pointer-events-none absolute -left-[2.5px] top-[29.2%] w-[2.5px] h-[52px] rounded-l-[2px]"
+              className="studio-edge-aa pointer-events-none absolute -left-[2.5px] top-[29.2%] w-[2.5px] h-[52px] rounded-l-[2px]"
             />
 
             {/* Right hardware button: power */}
@@ -384,7 +491,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
                 background: finish.buttonColor,
                 boxShadow: `inset -1px 0 0 ${finish.buttonHighlight}`,
               }}
-              className="pointer-events-none absolute -right-[2.5px] top-[24.4%] w-[2.5px] h-[74px] rounded-r-[2px]"
+              className="studio-edge-aa pointer-events-none absolute -right-[2.5px] top-[24.4%] w-[2.5px] h-[74px] rounded-r-[2px]"
             />
           </>
         )}
@@ -394,28 +501,49 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           style={{
             background: finish.chassisGradient,
             boxShadow: chassisRimShadow,
-            padding: '3px',
+            padding: `${OUTER_BEZEL_PAD_PX}px`,
             borderRadius: `${outerChassisRadiusPx}px`,
           }}
-          className={`relative ring-1 ring-black/10 ${selectionRingClass}`}
+          className={`relative overflow-hidden ${bezelLayerAaClass} ${selectionRingClass}`}
         >
           {/* Uniform razor-thin glossy black glass bezel (mathematically concentric radii) */}
           <div
             style={{
               boxShadow: `inset 0 0 0 1px ${finish.rimHighlight}`,
+              padding: `${INNER_BEZEL_PAD_PX}px`,
               borderRadius: `${innerBezelRadiusPx}px`,
             }}
-            className="relative bg-[#060607] p-[4px]"
+            className={`${bezelLayerAaClass} relative overflow-hidden bg-[#060607]`}
           >
             {/* Flush micro-acoustic earpiece slit nestled inside the 4px top bezel seam */}
             <span
               aria-hidden="true"
               style={{ backgroundColor: finish.speakerColor }}
-              className="pointer-events-none absolute top-[1px] left-1/2 -translate-x-1/2 z-30 w-[36px] h-[2px] rounded-full opacity-75"
+              className="studio-edge-aa pointer-events-none absolute top-[1px] left-1/2 -translate-x-1/2 z-30 w-[36px] h-[2px] rounded-full opacity-75"
             />
 
             {screenContent}
           </div>
+
+          {/* Anti-aliased vector perimeter hairline for crisp, stair-step-free outer bezel edges */}
+          <svg
+            aria-hidden="true"
+            viewBox={`0 0 ${outerWidthPx} ${outerHeightPx}`}
+            shapeRendering="geometricPrecision"
+            className="pointer-events-none absolute inset-0 z-30 w-full h-full"
+          >
+            <rect
+              x="0.5"
+              y="0.5"
+              width={outerWidthPx - 1}
+              height={outerHeightPx - 1}
+              rx={Math.max(0, outerChassisRadiusPx - 0.5)}
+              ry={Math.max(0, outerChassisRadiusPx - 0.5)}
+              fill="none"
+              stroke={outerRimStroke}
+              strokeWidth="1"
+            />
+          </svg>
         </div>
       </div>
     );

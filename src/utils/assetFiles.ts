@@ -218,6 +218,7 @@ async function downscaleOversizedImage(
       return null;
     }
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(source, 0, 0, targetW, targetH);
@@ -238,8 +239,8 @@ async function downscaleOversizedImage(
         }
       });
 
-    // WebP preserves full alpha transparency for PNG screenshots at ~3-4x faster main-thread encode & much lower RAM
-    let blob = await encodeBlob('image/webp', 0.94);
+    // High-fidelity WebP preserves alpha transparency and crisp fine UI typography at low RAM cost
+    let blob = await encodeBlob('image/webp', 0.97);
     if (!blob && mimeType === 'image/png') {
       blob = await encodeBlob('image/png');
     }

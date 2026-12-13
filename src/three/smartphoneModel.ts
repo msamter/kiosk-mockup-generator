@@ -95,7 +95,8 @@ const BEVEL_SIZE = 0.022;
 const BEVEL_THICKNESS = 0.022;
 const SCREEN_W = 1.44;
 const SCREEN_H = 3.06;
-const SCREEN_CORNER_R = 0.195;
+// Exact concentric inset: (PHONE_W - SCREEN_W) / 2 = 0.05 -> 0.24 - 0.05 = 0.19
+const SCREEN_CORNER_R = 0.19;
 
 export const PHONE_SCREEN_DIMS = {
   width: SCREEN_W,
@@ -111,13 +112,14 @@ function createRoundedRectShape(width: number, height: number, radius: number): 
   const shape = new THREE.Shape();
   shape.moveTo(-hw + r, -hh);
   shape.lineTo(hw - r, -hh);
-  shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  shape.absarc(hw - r, -hh + r, r, -Math.PI / 2, 0, false);
   shape.lineTo(hw, hh - r);
-  shape.quadraticCurveTo(hw, hh, hw - r, hh);
+  shape.absarc(hw - r, hh - r, r, 0, Math.PI / 2, false);
   shape.lineTo(-hw + r, hh);
-  shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  shape.absarc(-hw + r, hh - r, r, Math.PI / 2, Math.PI, false);
   shape.lineTo(-hw, -hh + r);
-  shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+  shape.absarc(-hw + r, -hh + r, r, Math.PI, Math.PI * 1.5, false);
+  shape.closePath();
   return shape;
 }
 
@@ -125,7 +127,7 @@ function createNormalizedUvShapeGeometry(
   shape: THREE.Shape,
   width: number,
   height: number,
-  curveSegments = 28
+  curveSegments = 48
 ): THREE.ShapeGeometry {
   const geometry = new THREE.ShapeGeometry(shape, curveSegments);
   const pos = geometry.attributes.position;
@@ -202,91 +204,93 @@ function createSharedSmartphoneGeometries(): SharedSmartphoneGeometries {
   const body = new THREE.ExtrudeGeometry(bodyShape, {
     depth: FRAME_DEPTH - BEVEL_THICKNESS * 2,
     bevelEnabled: true,
-    bevelSegments: 6,
+    bevelSegments: 12,
     steps: 1,
     bevelSize: BEVEL_SIZE,
     bevelThickness: BEVEL_THICKNESS,
-    curveSegments: 28,
+    curveSegments: 48,
   });
   body.translate(0, 0, -(FRAME_DEPTH - BEVEL_THICKNESS * 2) / 2);
   body.computeVertexNormals();
 
+  // Exact concentric inset: 0.036 / 2 = 0.018 per side
   const borderOuterShape = createRoundedRectShape(
     PHONE_W - 0.036,
     PHONE_H - 0.036,
-    PHONE_CORNER_R - 0.014
+    PHONE_CORNER_R - 0.018
   );
-  const border = new THREE.ShapeGeometry(borderOuterShape, 28);
+  const border = new THREE.ShapeGeometry(borderOuterShape, 48);
 
   const screenShape = createRoundedRectShape(SCREEN_W, SCREEN_H, SCREEN_CORNER_R);
-  const screen = createNormalizedUvShapeGeometry(screenShape, SCREEN_W, SCREEN_H, 28);
+  const screen = createNormalizedUvShapeGeometry(screenShape, SCREEN_W, SCREEN_H, 48);
 
   const islandShape = createRoundedRectShape(0.36, 0.105, 0.0525);
-  const island = new THREE.ShapeGeometry(islandShape, 20);
+  const island = new THREE.ShapeGeometry(islandShape, 36);
 
-  const frontCamRing = new THREE.RingGeometry(0.017, 0.024, 24);
-  const frontCamGlass = new THREE.CircleGeometry(0.017, 24);
+  const frontCamRing = new THREE.RingGeometry(0.017, 0.024, 40);
+  const frontCamGlass = new THREE.CircleGeometry(0.017, 40);
 
+  // Exact concentric inset: 0.068 / 2 = 0.034 per side
   const rearGlassShape = createRoundedRectShape(
     PHONE_W - 0.068,
     PHONE_H - 0.068,
-    PHONE_CORNER_R - 0.028
+    PHONE_CORNER_R - 0.034
   );
-  const rearGlass = new THREE.ShapeGeometry(rearGlassShape, 24);
+  const rearGlass = new THREE.ShapeGeometry(rearGlassShape, 44);
   rearGlass.rotateY(Math.PI);
 
-  const magsafeRing = new THREE.RingGeometry(0.245, 0.275, 48);
+  const magsafeRing = new THREE.RingGeometry(0.245, 0.275, 64);
   magsafeRing.rotateY(Math.PI);
 
   const plateauShape = createRoundedRectShape(1.32 - 0.02, 0.66 - 0.02, 0.16);
   const plateau = new THREE.ExtrudeGeometry(plateauShape, {
     depth: 0.036,
     bevelEnabled: true,
-    bevelSegments: 4,
+    bevelSegments: 8,
     steps: 1,
     bevelSize: 0.012,
     bevelThickness: 0.012,
-    curveSegments: 22,
+    curveSegments: 36,
   });
   plateau.translate(0, 0, -0.048);
   plateau.computeVertexNormals();
 
-  const lensOuterRing = new THREE.CylinderGeometry(0.165, 0.172, 0.068, 40);
+  const lensOuterRing = new THREE.CylinderGeometry(0.165, 0.172, 0.068, 56);
   lensOuterRing.rotateX(Math.PI / 2);
 
-  const lensRimTorus = new THREE.TorusGeometry(0.158, 0.011, 16, 40);
+  const lensRimTorus = new THREE.TorusGeometry(0.158, 0.011, 20, 56);
 
-  const lensBaffle = new THREE.CylinderGeometry(0.138, 0.138, 0.04, 36);
+  const lensBaffle = new THREE.CylinderGeometry(0.138, 0.138, 0.04, 48);
   lensBaffle.rotateX(Math.PI / 2);
 
-  const lensPupil = new THREE.CylinderGeometry(0.056, 0.056, 0.02, 28);
+  const lensPupil = new THREE.CylinderGeometry(0.056, 0.056, 0.02, 36);
   lensPupil.rotateX(Math.PI / 2);
 
-  const lensGlass = new THREE.CircleGeometry(0.142, 36);
+  const lensGlass = new THREE.CircleGeometry(0.142, 48);
   lensGlass.rotateY(Math.PI);
 
-  const flash = new THREE.CylinderGeometry(0.052, 0.052, 0.018, 24);
+  const flash = new THREE.CylinderGeometry(0.052, 0.052, 0.018, 32);
   flash.rotateX(Math.PI / 2);
 
-  const mic = new THREE.CylinderGeometry(0.018, 0.018, 0.016, 16);
+  const mic = new THREE.CylinderGeometry(0.018, 0.018, 0.016, 24);
   mic.rotateX(Math.PI / 2);
 
-  const lidar = new THREE.CylinderGeometry(0.056, 0.056, 0.018, 24);
+  const lidar = new THREE.CylinderGeometry(0.056, 0.056, 0.018, 32);
   lidar.rotateX(Math.PI / 2);
 
-  const btnAction = new THREE.CapsuleGeometry(0.022, 0.13 - 0.044, 6, 12);
-  const btnVolume = new THREE.CapsuleGeometry(0.022, 0.24 - 0.044, 6, 12);
-  const btnPower = new THREE.CapsuleGeometry(0.022, 0.34 - 0.044, 6, 12);
-  const btnCameraControl = new THREE.CapsuleGeometry(0.022, 0.22 - 0.044, 6, 12);
+  const btnAction = new THREE.CapsuleGeometry(0.022, 0.13 - 0.044, 10, 20);
+  const btnVolume = new THREE.CapsuleGeometry(0.022, 0.24 - 0.044, 10, 20);
+  const btnPower = new THREE.CapsuleGeometry(0.022, 0.34 - 0.044, 10, 20);
+  const btnCameraControl = new THREE.CapsuleGeometry(0.022, 0.22 - 0.044, 10, 20);
 
   const antenna = new THREE.BoxGeometry(0.01, 0.022, FRAME_DEPTH - 0.026);
 
   const usbShape = createRoundedRectShape(0.2, 0.056, 0.028);
-  const usbPort = new THREE.ShapeGeometry(usbShape, 14);
+  const usbPort = new THREE.ShapeGeometry(usbShape, 24);
   usbPort.rotateX(Math.PI / 2);
 
   const usbTongue = new THREE.BoxGeometry(0.13, 0.006, 0.014);
-  const speakerHole = new THREE.CylinderGeometry(0.014, 0.014, 0.008, 12);
+  const speakerHole = new THREE.CylinderGeometry(0.014, 0.014, 0.008, 18);
 
   return {
     body,

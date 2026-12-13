@@ -33,13 +33,37 @@ interface EmbeddedScreenPlacement {
   readonly glassGlareGradient: string;
 }
 
+interface ShadowLayer {
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly blurPx: number;
+  readonly spreadPx: number;
+  readonly color: string;
+}
+
 interface ComposedPhonePlacement {
   readonly frame: number;
   readonly leftPct: number;
   readonly topPct: number;
   readonly scale: number;
   readonly rotateDeg: number;
-  readonly shadowFilter: string;
+  readonly shadowLayers: readonly ShadowLayer[];
+}
+
+function buildLocalBoxShadow(
+  layers: readonly ShadowLayer[],
+  rotateDeg: number
+): string {
+  const rad = (-rotateDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return layers
+    .map((layer) => {
+      const lx = Math.round((layer.offsetX * cos - layer.offsetY * sin) * 10) / 10;
+      const ly = Math.round((layer.offsetX * sin + layer.offsetY * cos) * 10) / 10;
+      return `${lx}px ${ly}px ${layer.blurPx}px ${layer.spreadPx}px ${layer.color}`;
+    })
+    .join(', ');
 }
 
 interface LiveActionSceneConfig {
@@ -64,8 +88,10 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
         topPct: 50,
         scale: 0.72,
         rotateDeg: 0,
-        shadowFilter:
-          'drop-shadow(16px 24px 32px rgba(8, 8, 10, 0.56)) drop-shadow(4px 7px 12px rgba(8, 8, 10, 0.36))',
+        shadowLayers: [
+          { offsetX: 18, offsetY: 26, blurPx: 44, spreadPx: -4, color: 'rgba(8, 8, 10, 0.56)' },
+          { offsetX: 5, offsetY: 8, blurPx: 16, spreadPx: -2, color: 'rgba(8, 8, 10, 0.36)' },
+        ],
       },
     ],
   },
@@ -81,8 +107,10 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
         topPct: 50,
         scale: 0.65,
         rotateDeg: -38,
-        shadowFilter:
-          'drop-shadow(-18px 22px 28px rgba(10, 12, 16, 0.52)) drop-shadow(-5px 7px 12px rgba(10, 12, 16, 0.34))',
+        shadowLayers: [
+          { offsetX: -20, offsetY: 24, blurPx: 40, spreadPx: -4, color: 'rgba(10, 12, 16, 0.52)' },
+          { offsetX: -6, offsetY: 8, blurPx: 16, spreadPx: -2, color: 'rgba(10, 12, 16, 0.34)' },
+        ],
       },
     ],
   },
@@ -98,8 +126,10 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
         topPct: 50,
         scale: 0.66,
         rotateDeg: 22,
-        shadowFilter:
-          'drop-shadow(14px 22px 28px rgba(10, 12, 16, 0.52)) drop-shadow(3px 6px 10px rgba(10, 12, 16, 0.34))',
+        shadowLayers: [
+          { offsetX: 16, offsetY: 24, blurPx: 40, spreadPx: -4, color: 'rgba(10, 12, 16, 0.52)' },
+          { offsetX: 4, offsetY: 7, blurPx: 14, spreadPx: -2, color: 'rgba(10, 12, 16, 0.34)' },
+        ],
       },
     ],
   },
@@ -227,8 +257,9 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
           transformOrigin: '0 0',
           transform: matrixTransform,
           borderRadius: `${placement.borderRadiusPx}px`,
+          isolation: 'isolate',
         }}
-        className={`studio-screen-surface group aspect-[9/19.5] overflow-hidden cursor-pointer select-none ${
+        className={`studio-screen-surface studio-edge-aa group aspect-[9/19.5] overflow-hidden cursor-pointer select-none ${
           override ? 'bg-black' : 'bg-[#f4f3f0]'
         } ${
           isDragOver && !isCapturing
@@ -240,19 +271,21 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
       >
         {/* 1. Custom uploaded image override */}
         {override && (
-          <div className="relative w-full h-full bg-black flex items-center justify-center">
+          <div className="relative w-full h-full bg-black flex items-center justify-center overflow-hidden">
             <img
               src={override.objectUrl}
               alt={override.name}
-              width={EMBEDDED_SCREEN_WIDTH}
-              height={EMBEDDED_SCREEN_HEIGHT}
+              width={override.fit === 'cover' ? EMBEDDED_SCREEN_WIDTH : undefined}
+              height={override.fit === 'cover' ? EMBEDDED_SCREEN_HEIGHT : undefined}
               loading="eager"
               fetchPriority="high"
               decoding="async"
               draggable={false}
-              className={`block w-full h-full object-center select-none ${
-                override.fit === 'cover' ? 'object-cover' : 'object-contain'
-              }`}
+              className={
+                override.fit === 'cover'
+                  ? 'block w-full h-full object-cover object-center select-none'
+                  : 'block max-w-full max-h-full w-auto h-auto object-contain object-center select-none'
+              }
             />
 
             {!isCapturing && (
@@ -310,7 +343,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
 
         {/* 2. Live external URL preview */}
         {!override && effectiveIframeSrc && (
-          <div className="relative w-full h-full bg-white">
+          <div className="relative w-full h-full overflow-hidden bg-white">
             <iframe
               key={iframeKey}
               src={effectiveIframeSrc}
@@ -321,7 +354,11 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
               onError={handleIframeError}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
               referrerPolicy="no-referrer"
-              className="w-full h-full border-0 block bg-white"
+              style={{
+                width: `${EMBEDDED_SCREEN_WIDTH}px`,
+                height: `${EMBEDDED_SCREEN_HEIGHT}px`,
+              }}
+              className="w-full h-full max-w-full max-h-full border-0 block bg-white overflow-hidden"
             />
 
             {iframeLoading && !isCapturing && (
@@ -406,16 +443,34 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
           </div>
         )}
 
-        {/* Subtle realistic glass reflection & ambient bezel vignette */}
+        {/* Subtle realistic glass reflection & anti-aliased vector bezel seam */}
         <div
           aria-hidden="true"
           style={{
             background: placement.glassGlareGradient,
-            boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.24), inset 0 1px 6px rgba(0, 0, 0, 0.14)',
+            boxShadow: 'inset 0 1px 6px rgba(0, 0, 0, 0.14)',
             borderRadius: `${placement.borderRadiusPx}px`,
           }}
           className="pointer-events-none absolute inset-0 z-10"
         />
+        <svg
+          aria-hidden="true"
+          viewBox={`0 0 ${EMBEDDED_SCREEN_WIDTH} ${EMBEDDED_SCREEN_HEIGHT}`}
+          shapeRendering="geometricPrecision"
+          className="pointer-events-none absolute inset-0 z-10 w-full h-full"
+        >
+          <rect
+            x="0.5"
+            y="0.5"
+            width={EMBEDDED_SCREEN_WIDTH - 1}
+            height={EMBEDDED_SCREEN_HEIGHT - 1}
+            rx={Math.max(0, placement.borderRadiusPx - 0.5)}
+            ry={Math.max(0, placement.borderRadiusPx - 0.5)}
+            fill="none"
+            stroke="rgba(0, 0, 0, 0.24)"
+            strokeWidth="1"
+          />
+        </svg>
       </div>
     );
   }
@@ -563,39 +618,54 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
         ))}
 
         {/* Mode B: Grounded photorealistic smartphone mockups composed onto studio backdrops */}
-        {config.composedPhones?.map((placement) => (
-          <div
-            key={`composed-${placement.frame}`}
-            style={{
-              position: 'absolute',
-              left: `${placement.leftPct}%`,
-              top: `${placement.topPct}%`,
-              transform: `translate(-50%, -50%) scale(${placement.scale}) rotate(${placement.rotateDeg}deg)`,
-              filter: placement.shadowFilter,
-            }}
-            className="origin-center"
-          >
-            <SmartphoneMockup
-              frameIndex={placement.frame}
-              showBezel={showBezel}
-              bezelFinish={bezelFinish}
-              backgroundTone={backgroundTone}
-              isTransparentBackdrop={isTransparentBackdrop}
-              isCapturing={isCapturing}
-              customUrl={customUrl}
-              reloadNonce={reloadNonce}
-              override={frameOverrides[placement.frame]}
-              isSelected={selectedFrameIndex === placement.frame}
-              onSelectFrame={onSelectFrame}
-              onAssignAssetId={onAssignAssetId}
-              onDropFilesOnFrame={onDropFilesOnFrame}
-              onToggleOverrideFit={onToggleOverrideFit}
-              onClearOverride={onClearOverride}
-              onOpenAssetTray={onOpenAssetTray}
-              suppressOuterShadow
-            />
-          </div>
-        ))}
+        {config.composedPhones?.map((placement) => {
+          const leftPx = Math.round((placement.leftPct / 100) * LIVE_ACTION_CANVAS_WIDTH);
+          const topPx = Math.round((placement.topPct / 100) * LIVE_ACTION_CANVAS_HEIGHT);
+          const rotatePart = placement.rotateDeg !== 0 ? ` rotate(${placement.rotateDeg}deg)` : '';
+          const shadowCss = buildLocalBoxShadow(placement.shadowLayers, placement.rotateDeg);
+          return (
+            <div
+              key={`composed-${placement.frame}`}
+              style={{
+                position: 'absolute',
+                left: `${leftPx}px`,
+                top: `${topPx}px`,
+                transform: `translate(-50%, -50%) scale(${placement.scale})${rotatePart}`,
+              }}
+              className="origin-center"
+            >
+              {/* Directional studio shadow behind chassis (avoids CSS filter: drop-shadow raster blur on screen & iframe) */}
+              <div
+                aria-hidden="true"
+                style={{
+                  borderRadius: `${showBezel ? 47 : 32}px`,
+                  boxShadow: shadowCss,
+                }}
+                className="pointer-events-none absolute inset-0"
+              />
+              <SmartphoneMockup
+                frameIndex={placement.frame}
+                showBezel={showBezel}
+                bezelFinish={bezelFinish}
+                backgroundTone={backgroundTone}
+                isTransparentBackdrop={isTransparentBackdrop}
+                isCapturing={isCapturing}
+                customUrl={customUrl}
+                reloadNonce={reloadNonce}
+                override={frameOverrides[placement.frame]}
+                isSelected={selectedFrameIndex === placement.frame}
+                onSelectFrame={onSelectFrame}
+                onAssignAssetId={onAssignAssetId}
+                onDropFilesOnFrame={onDropFilesOnFrame}
+                onToggleOverrideFit={onToggleOverrideFit}
+                onClearOverride={onClearOverride}
+                onOpenAssetTray={onOpenAssetTray}
+                suppressOuterShadow
+                isTransformed={placement.rotateDeg !== 0}
+              />
+            </div>
+          );
+        })}
       </div>
     );
   }

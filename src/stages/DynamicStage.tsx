@@ -101,7 +101,10 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
 };
 
-const EXTRUSION_DEPTHS_PX = [-2, -4, -6, -8, -10, -12, -14, -16] as const;
+// 1px step density eliminates curved-corner stair-stepping at steep 3D tilt angles (max 2 phones/scene)
+const EXTRUSION_DEPTHS_PX = [
+  -1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14, -15,
+] as const;
 
 const EXTRUSION_PALETTE: Record<
   BezelFinishId,
@@ -198,7 +201,7 @@ const DynamicPhone3D: React.FC<DynamicPhone3DProps> = React.memo(
           transformStyle: 'preserve-3d',
           transform: `translate(-50%, -50%) translate3d(${item.x}px, ${item.y}px, 0px) scale(${itemScale}) rotateZ(${item.rotateZ}deg) rotateX(${item.rotateX}deg) rotateY(${item.rotateY}deg)`,
         }}
-        className="will-change-transform transition-transform duration-300 ease-out"
+        className="transition-transform duration-300 ease-out"
       >
         {/* Grounded directional studio shadow beneath the 3D chassis */}
         {!suppressShadow && (
@@ -217,7 +220,8 @@ const DynamicPhone3D: React.FC<DynamicPhone3DProps> = React.memo(
         {showBezel &&
           EXTRUSION_DEPTHS_PX.map((depthPx, idx) => {
             const isBackCap = idx === EXTRUSION_DEPTHS_PX.length - 1;
-            const isEdgeSlice = idx === 0 || isBackCap;
+            const isFrontLip = idx === 0;
+            const isEdgeSlice = isFrontLip || isBackCap;
             return (
               <div
                 key={depthPx}
@@ -227,14 +231,14 @@ const DynamicPhone3D: React.FC<DynamicPhone3DProps> = React.memo(
                   transform: `translateZ(${depthPx}px)`,
                   background: isBackCap
                     ? extrusion.backCap
-                    : idx < 4
+                    : idx < 7
                       ? extrusion.midBand
                       : extrusion.deepBand,
                   boxShadow: isEdgeSlice
-                    ? `inset 0 0 0 1px ${idx === 0 ? lighting.extrusionEdgeHighlight : extrusion.rimLine}`
-                    : `inset 0 0 0 1px ${finish.rimHighlight}`,
+                    ? `inset 0 0 0 1px ${isFrontLip ? lighting.extrusionEdgeHighlight : extrusion.rimLine}`
+                    : `inset 0 0 0 0.75px ${finish.rimHighlight}`,
                 }}
-                className="pointer-events-none absolute inset-0"
+                className="studio-edge-aa pointer-events-none absolute inset-0"
               />
             );
           })}
@@ -265,6 +269,7 @@ const DynamicPhone3D: React.FC<DynamicPhone3DProps> = React.memo(
             onClearOverride={onClearOverride}
             onOpenAssetTray={onOpenAssetTray}
             suppressOuterShadow
+            isTransformed
           />
 
           {/* Angle-locked sapphire glass softbox reflection & specular rim */}
@@ -275,7 +280,7 @@ const DynamicPhone3D: React.FC<DynamicPhone3DProps> = React.memo(
               background: lighting.frontGlassBackground,
               boxShadow: showBezel ? lighting.frontBezelRimShadow : undefined,
             }}
-            className="pointer-events-none absolute inset-0 z-30"
+            className="studio-edge-aa pointer-events-none absolute inset-0 z-30 overflow-hidden"
           />
         </div>
       </div>
