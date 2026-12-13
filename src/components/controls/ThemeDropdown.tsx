@@ -8,7 +8,7 @@ import {
   Compass,
   LayoutGrid,
   Monitor,
-  Rotate3d,
+  Orbit,
   Sparkles,
   Tablet,
   Watch,
@@ -45,8 +45,8 @@ const renderThemeIcon = (themeId: StudioThemeId, className: string) => {
       return <Watch className={className} aria-hidden="true" />;
     case 'live-action':
       return <Camera className={className} aria-hidden="true" />;
-    case 'freefall':
-      return <Rotate3d className={className} aria-hidden="true" />;
+    case 'dynamic-2':
+      return <Orbit className={className} aria-hidden="true" />;
     default:
       return <Sparkles className={className} aria-hidden="true" />;
   }
@@ -175,17 +175,26 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
         return;
       }
 
+      if (restoreFocusRafRef.current !== null) {
+        cancelAnimationFrame(restoreFocusRafRef.current);
+        restoreFocusRafRef.current = null;
+      }
+
       syncMenuAnchor();
 
       const activeIdx = Math.max(
         0,
         STUDIO_THEMES.findIndex((theme) => theme.id === activeThemeRef.current)
       );
+      let cancelled = false;
       let thumbRafId = 0;
       const rafId = requestAnimationFrame(() => {
+        if (cancelled) return;
         itemRefs.current[activeIdx]?.focus();
         updateScrollThumb();
-        thumbRafId = requestAnimationFrame(updateScrollThumb);
+        thumbRafId = requestAnimationFrame(() => {
+          if (!cancelled) updateScrollThumb();
+        });
       });
 
       const scrollEl = scrollContainerRef.current;
@@ -257,14 +266,16 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
         updateScrollThumb();
       };
 
+      const vv = window.visualViewport;
       window.addEventListener('keydown', handleKeyDown);
       window.addEventListener('resize', handleViewportChange, { passive: true });
       window.addEventListener('orientationchange', handleViewportChange, { passive: true });
       window.addEventListener('studio-dock-metrics', handleViewportChange, { passive: true });
-      window.visualViewport?.addEventListener('resize', handleViewportChange, { passive: true });
+      vv?.addEventListener('resize', handleViewportChange, { passive: true });
       document.addEventListener('pointerdown', handlePointerDown);
 
       return () => {
+        cancelled = true;
         cancelAnimationFrame(rafId);
         cancelAnimationFrame(thumbRafId);
         resizeObserver?.disconnect();
@@ -272,7 +283,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
         window.removeEventListener('resize', handleViewportChange);
         window.removeEventListener('orientationchange', handleViewportChange);
         window.removeEventListener('studio-dock-metrics', handleViewportChange);
-        window.visualViewport?.removeEventListener('resize', handleViewportChange);
+        vv?.removeEventListener('resize', handleViewportChange);
         document.removeEventListener('pointerdown', handlePointerDown);
       };
     }, [isOpen, closeAndRestoreFocus, onClose, syncMenuAnchor, updateScrollThumb]);

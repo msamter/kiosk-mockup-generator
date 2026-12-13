@@ -11,7 +11,7 @@ export type StudioThemeId =
   | 'scribe'
   | 'hourglass'
   | 'live-action'
-  | 'freefall';
+  | 'dynamic-2';
 export type GridSceneId = 1 | 2 | 3 | 4 | 6 | 8 | 12 | 16 | 20;
 export type AngleSceneId =
   | 'peek'
@@ -58,15 +58,49 @@ export type HourglassSceneId =
   | 'apple-watch-3'
   | 'apple-watch-6';
 export type LiveActionSceneId =
-  | 'live-oak'
-  | 'live-stand'
   | 'live-audio'
   | 'live-tile'
   | 'live-tufted'
-  | 'live-draped'
   | 'live-table'
   | 'live-grip';
-export type FreefallSceneId = 'freefall-pixel-11-pro' | 'freefall-iphone-18-pro';
+export type Dynamic2ColorwayId = 'Grey' | 'Orange' | 'Blue';
+export type Dynamic2SceneId = 'dynamic2-grey' | 'dynamic2-orange' | 'dynamic2-blue';
+
+export interface Dynamic2ColorwayConfig {
+  readonly id: Dynamic2ColorwayId;
+  readonly sceneId: Dynamic2SceneId;
+  readonly label: string;
+  readonly swatchColor: string;
+  readonly swatchRim: string;
+  readonly isLightSwatch: boolean;
+}
+
+export const DYNAMIC2_COLORWAYS: readonly Dynamic2ColorwayConfig[] = [
+  {
+    id: 'Grey',
+    sceneId: 'dynamic2-grey',
+    label: 'Grey',
+    swatchColor: '#6E7076',
+    swatchRim: '#8E9199',
+    isLightSwatch: false,
+  },
+  {
+    id: 'Orange',
+    sceneId: 'dynamic2-orange',
+    label: 'Orange',
+    swatchColor: '#D46E36',
+    swatchRim: '#F0915B',
+    isLightSwatch: false,
+  },
+  {
+    id: 'Blue',
+    sceneId: 'dynamic2-blue',
+    label: 'Blue',
+    swatchColor: '#2B4466',
+    swatchRim: '#4A6D99',
+    isLightSwatch: false,
+  },
+] as const;
 
 export interface FreefallRotation {
   readonly x: number;
@@ -90,7 +124,7 @@ export type StudioPageId =
   | ScribeSceneId
   | HourglassSceneId
   | LiveActionSceneId
-  | FreefallSceneId;
+  | Dynamic2SceneId;
 
 export const GRID_SCENES: readonly GridSceneId[] = [1, 2, 3, 4, 6, 8, 12, 16, 20] as const;
 export const ANGLE_SCENES: readonly AngleSceneId[] = [
@@ -157,17 +191,15 @@ export const HOURGLASS_SCENES: readonly HourglassSceneId[] = [
 export const LIVE_ACTION_SCENES: readonly LiveActionSceneId[] = [
   'live-grip',
   'live-table',
+  'live-audio',
   'live-tile',
   'live-tufted',
-  'live-draped',
-  'live-audio',
-  'live-stand',
-  'live-oak',
 ] as const;
 
-export const FREEFALL_SCENES: readonly FreefallSceneId[] = [
-  'freefall-pixel-11-pro',
-  'freefall-iphone-18-pro',
+export const DYNAMIC2_SCENES: readonly Dynamic2SceneId[] = [
+  'dynamic2-grey',
+  'dynamic2-orange',
+  'dynamic2-blue',
 ] as const;
 
 export const SCENE_FRAME_COUNTS: readonly StudioPageId[] = [
@@ -180,7 +212,7 @@ export const SCENE_FRAME_COUNTS: readonly StudioPageId[] = [
   ...SCRIBE_SCENES,
   ...HOURGLASS_SCENES,
   ...LIVE_ACTION_SCENES,
-  ...FREEFALL_SCENES,
+  ...DYNAMIC2_SCENES,
 ] as const;
 
 export const THEME_SCENES: Record<StudioThemeId, readonly StudioPageId[]> = {
@@ -193,7 +225,7 @@ export const THEME_SCENES: Record<StudioThemeId, readonly StudioPageId[]> = {
   scribe: SCRIBE_SCENES,
   hourglass: HOURGLASS_SCENES,
   'live-action': LIVE_ACTION_SCENES,
-  freefall: FREEFALL_SCENES,
+  'dynamic-2': DYNAMIC2_SCENES,
 };
 
 export interface StudioThemeConfig {
@@ -246,12 +278,12 @@ export const STUDIO_THEMES: readonly StudioThemeConfig[] = [
   {
     id: 'live-action',
     label: 'Live Action',
-    description: '8 photorealistic scenes',
+    description: '5 photorealistic scenes',
   },
   {
-    id: 'freefall',
+    id: 'dynamic-2',
     label: 'Dynamic',
-    description: 'Pixel 11 Pro · iPhone 18 Pro',
+    description: 'WebGL 3D · Grey · Orange · Blue',
   },
 ] as const;
 
@@ -263,7 +295,7 @@ const TERMINAL_SCENE_SET = new Set<string>(TERMINAL_SCENES);
 const SCRIBE_SCENE_SET = new Set<string>(SCRIBE_SCENES);
 const HOURGLASS_SCENE_SET = new Set<string>(HOURGLASS_SCENES);
 const LIVE_ACTION_SCENE_SET = new Set<string>(LIVE_ACTION_SCENES);
-const FREEFALL_SCENE_SET = new Set<string>(FREEFALL_SCENES);
+const DYNAMIC2_SCENE_SET = new Set<string>(DYNAMIC2_SCENES);
 
 export function isAngleScene(scene: StudioPageId): scene is AngleSceneId {
   return typeof scene === 'string' && ANGLE_SCENE_SET.has(scene);
@@ -297,8 +329,14 @@ export function isLiveActionScene(scene: StudioPageId): scene is LiveActionScene
   return typeof scene === 'string' && LIVE_ACTION_SCENE_SET.has(scene);
 }
 
-export function isFreefallScene(scene: StudioPageId): scene is FreefallSceneId {
-  return typeof scene === 'string' && FREEFALL_SCENE_SET.has(scene);
+export function isDynamic2Scene(scene: StudioPageId): scene is Dynamic2SceneId {
+  return typeof scene === 'string' && DYNAMIC2_SCENE_SET.has(scene);
+}
+
+export function getDynamic2Colorway(scene: Dynamic2SceneId): Dynamic2ColorwayId {
+  if (scene === 'dynamic2-orange') return 'Orange';
+  if (scene === 'dynamic2-blue') return 'Blue';
+  return 'Grey';
 }
 
 export function isGridScene(scene: StudioPageId): scene is GridSceneId {
@@ -314,7 +352,7 @@ export function getThemeForScene(scene: StudioPageId): StudioThemeId {
   if (isScribeScene(scene)) return 'scribe';
   if (isHourglassScene(scene)) return 'hourglass';
   if (isLiveActionScene(scene)) return 'live-action';
-  if (isFreefallScene(scene)) return 'freefall';
+  if (isDynamic2Scene(scene)) return 'dynamic-2';
   return 'grid';
 }
 
@@ -377,14 +415,12 @@ export const SCENE_BUTTON_LABELS: Record<StudioPageId, string> = {
   'apple-watch-6': '6',
   'live-grip': '1',
   'live-table': '2',
-  'live-tile': '3',
-  'live-tufted': '4',
-  'live-draped': '5',
-  'live-audio': '6',
-  'live-stand': '7',
-  'live-oak': '8',
-  'freefall-pixel-11-pro': 'Pixel 11 Pro',
-  'freefall-iphone-18-pro': 'iPhone 18 Pro',
+  'live-audio': '3',
+  'live-tile': '4',
+  'live-tufted': '5',
+  'dynamic2-grey': 'Grey',
+  'dynamic2-orange': 'Orange',
+  'dynamic2-blue': 'Blue',
 };
 
 export const SCENE_VISIBLE_COUNTS: Record<StudioPageId, number> = {
@@ -444,16 +480,14 @@ export const SCENE_VISIBLE_COUNTS: Record<StudioPageId, number> = {
   'apple-watch-1': 1,
   'apple-watch-3': 3,
   'apple-watch-6': 6,
-  'live-oak': 1,
-  'live-stand': 1,
   'live-audio': 1,
   'live-tile': 1,
   'live-tufted': 1,
-  'live-draped': 1,
   'live-table': 1,
   'live-grip': 1,
-  'freefall-pixel-11-pro': 1,
-  'freefall-iphone-18-pro': 1,
+  'dynamic2-grey': 1,
+  'dynamic2-orange': 1,
+  'dynamic2-blue': 1,
 };
 
 export interface AngleColumnConfig {
@@ -1129,16 +1163,14 @@ export const SCENE_FRAME_INDICES: Record<StudioPageId, readonly number[]> = {
   'apple-watch-1': [1],
   'apple-watch-3': [1, 2, 3],
   'apple-watch-6': [1, 2, 3, 4, 5, 6],
-  'live-oak': [1],
-  'live-stand': [1],
   'live-audio': [1],
   'live-tile': [1],
   'live-tufted': [1],
-  'live-draped': [1],
   'live-table': [1],
   'live-grip': [1],
-  'freefall-pixel-11-pro': [1],
-  'freefall-iphone-18-pro': [1],
+  'dynamic2-grey': [1],
+  'dynamic2-orange': [1],
+  'dynamic2-blue': [1],
 };
 
 export const SCENE_STAGE_LABELS: Record<StudioPageId, string> = {
@@ -1200,16 +1232,15 @@ export const SCENE_STAGE_LABELS: Record<StudioPageId, string> = {
   'apple-watch-6': '6 Apple Watch screens close-knit 2 by 3 grid showcase',
   'live-grip': 'Live Action 1 — editorial studio silhouette hand gripping upright smartphone',
   'live-table': 'Live Action 2 — angled smartphone on matte charcoal architectural side table',
-  'live-tile': 'Live Action 3 — monochrome diagonal smartphone on matte charcoal concrete tiles',
-  'live-tufted': 'Live Action 4 — monochrome smartphone resting on plush tufted charcoal velvet cushion',
-  'live-draped': 'Live Action 5 — monochrome angled smartphone on sculpted charcoal linen ripples',
-  'live-audio': 'Live Action 6 — monochrome upright smartphone paired with wireless earbuds on dark wood',
-  'live-stand': 'Live Action 7 — monochrome smartphone cradled in travertine marble desk stand',
-  'live-oak': 'Live Action 8 — monochrome angled smartphone on sunlit oak table corner',
-  'freefall-pixel-11-pro':
-    'Google Pixel 11 Pro — interactive 3D X, Y, Z rotatable smartphone stage',
-  'freefall-iphone-18-pro':
-    'Apple iPhone 18 Pro — interactive 3D X, Y, Z rotatable smartphone stage',
+  'live-audio': 'Live Action 3 — monochrome upright smartphone paired with wireless earbuds on dark wood',
+  'live-tile': 'Live Action 4 — monochrome diagonal smartphone on matte charcoal concrete tiles',
+  'live-tufted': 'Live Action 5 — monochrome smartphone resting on plush tufted charcoal velvet cushion',
+  'dynamic2-grey':
+    'Dynamic Grey — interactive WebGL PBR 3D smartphone stage',
+  'dynamic2-orange':
+    'Dynamic Orange — interactive WebGL PBR 3D smartphone stage',
+  'dynamic2-blue':
+    'Dynamic Blue — interactive WebGL PBR 3D smartphone stage',
 };
 
 export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
@@ -1269,16 +1300,14 @@ export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
   'apple-watch-1': 'flex items-center justify-center',
   'apple-watch-3': 'flex items-center justify-center',
   'apple-watch-6': 'flex items-center justify-center',
-  'live-oak': 'flex items-center justify-center',
-  'live-stand': 'flex items-center justify-center',
   'live-audio': 'flex items-center justify-center',
   'live-tile': 'flex items-center justify-center',
   'live-tufted': 'flex items-center justify-center',
-  'live-draped': 'flex items-center justify-center',
   'live-table': 'flex items-center justify-center',
   'live-grip': 'flex items-center justify-center',
-  'freefall-pixel-11-pro': 'flex items-center justify-center',
-  'freefall-iphone-18-pro': 'flex items-center justify-center',
+  'dynamic2-grey': 'flex items-center justify-center',
+  'dynamic2-orange': 'flex items-center justify-center',
+  'dynamic2-blue': 'flex items-center justify-center',
 };
 
 export interface BezelFinishConfig {

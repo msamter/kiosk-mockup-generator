@@ -100,6 +100,11 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
         return;
       }
 
+      if (restoreFocusRafRef.current !== null) {
+        cancelAnimationFrame(restoreFocusRafRef.current);
+        restoreFocusRafRef.current = null;
+      }
+
       const rafId = requestAnimationFrame(() => {
         panelRef.current?.focus();
       });
@@ -153,10 +158,14 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
         event.preventDefault();
         event.stopPropagation();
         setIsDragHover(false);
-        const { files, rejectedCount } = await extractImageFilesFromDataTransfer(event.dataTransfer);
-        if (!isMountedRef.current) return;
-        if (files.length > 0 || rejectedCount > 0) {
-          onAddFiles(files, rejectedCount);
+        try {
+          const { files, rejectedCount } = await extractImageFilesFromDataTransfer(event.dataTransfer);
+          if (!isMountedRef.current) return;
+          if (files.length > 0 || rejectedCount > 0) {
+            onAddFiles(files, rejectedCount);
+          }
+        } catch {
+          // Ignore unreadable OS drag payloads cleanly
         }
       },
       [onAddFiles]
@@ -164,7 +173,13 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
 
     if (!isOpen) return null;
 
-    const targetFrame = selectedFrameIndex ?? 1;
+    const safeMaxFrame = Math.max(1, visibleFrameCount);
+    const targetFrame =
+      selectedFrameIndex !== null &&
+      selectedFrameIndex >= 1 &&
+      selectedFrameIndex <= safeMaxFrame
+        ? selectedFrameIndex
+        : 1;
 
     const surfaceClasses = isLightSurface
       ? 'bg-white/95 border-black/14 text-neutral-950 shadow-[0_20px_56px_rgba(0,0,0,0.16)]'

@@ -7,8 +7,8 @@ import {
   HOURGLASS_SCENE_LAYOUTS,
   isAngleScene,
   isCharismaScene,
+  isDynamic2Scene,
   isDynamicScene,
-  isFreefallScene,
   isHourglassScene,
   isLiveActionScene,
   isScribeScene,
@@ -33,7 +33,7 @@ import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 const loadAppleWatchMockup = () => import('../mockups/AppleWatchMockup');
 const loadDesktopMockup = () => import('../mockups/DesktopMockup');
 const loadDynamicStage = () => import('./DynamicStage');
-const loadFreefallStage = () => import('./FreefallStage');
+const loadDynamic2Stage = () => import('./Dynamic2Stage');
 const loadLiveActionStage = () => import('./LiveActionStage');
 const loadTabletMockup = () => import('../mockups/TabletMockup');
 const loadWatchMockup = () => import('../mockups/WatchMockup');
@@ -43,26 +43,30 @@ const prefetchedThemes = new Set<StudioThemeId>();
 export function prefetchThemeStage(theme: StudioThemeId): void {
   if (prefetchedThemes.has(theme)) return;
   prefetchedThemes.add(theme);
+  const onFail = () => {
+    prefetchedThemes.delete(theme);
+  };
   switch (theme) {
     case 'dynamic':
-      void loadDynamicStage();
+      void loadDynamicStage().catch(onFail);
       break;
     case 'terminal':
-      void loadDesktopMockup();
+      void loadDesktopMockup().catch(onFail);
       break;
     case 'scribe':
-      void loadTabletMockup();
+      void loadTabletMockup().catch(onFail);
       break;
     case 'hourglass':
-      void loadWatchMockup();
-      void loadAppleWatchMockup();
+      void Promise.all([loadWatchMockup(), loadAppleWatchMockup()]).catch(onFail);
       break;
     case 'live-action':
-      void loadLiveActionStage();
+      void loadLiveActionStage().catch(onFail);
       break;
-    case 'freefall':
-      void loadFreefallStage();
-      void import('../components/controls/FreefallControls');
+    case 'dynamic-2':
+      void Promise.all([
+        loadDynamic2Stage(),
+        import('../components/controls/FreefallControls'),
+      ]).catch(onFail);
       break;
     default:
       break;
@@ -78,8 +82,8 @@ const DesktopMockup = lazy(() =>
 const DynamicStage = lazy(() =>
   loadDynamicStage().then((m) => ({ default: m.DynamicStage }))
 );
-const FreefallStage = lazy(() =>
-  loadFreefallStage().then((m) => ({ default: m.FreefallStage }))
+const Dynamic2Stage = lazy(() =>
+  loadDynamic2Stage().then((m) => ({ default: m.Dynamic2Stage }))
 );
 const LiveActionStage = lazy(() =>
   loadLiveActionStage().then((m) => ({ default: m.LiveActionStage }))
@@ -454,20 +458,18 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       );
     }
 
-    if (isFreefallScene(activeScene)) {
+    if (isDynamic2Scene(activeScene)) {
       return (
         <Suspense fallback={null}>
-          <FreefallStage
+          <Dynamic2Stage
             scene={activeScene}
             showBezel={showBezel}
-            bezelFinish={bezelFinish}
             backgroundTone={backgroundTone}
             isTransparentBackdrop={isTransparentBackdrop}
             isCapturing={isCapturing}
             customUrl={customUrl}
             reloadNonce={reloadNonce}
             frameOverrides={frameOverrides}
-            selectedFrameIndex={selectedFrameIndex}
             onSelectFrame={onSelectFrame}
             onAssignAssetId={onAssignAssetId}
             onDropFilesOnFrame={onDropFilesOnFrame}

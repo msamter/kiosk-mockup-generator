@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { FrameOverride } from '../types/assets';
-import { BezelFinishId, DynamicSceneId } from '../types/studio';
+import { BEZEL_FINISHES, BezelFinishId, DynamicSceneId } from '../types/studio';
 import { computeStudioLighting } from '../utils/studioLighting';
 import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 
@@ -101,25 +101,189 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
 };
 
-const EXTRUSION_FINISH_STYLES: Record<
+const EXTRUSION_DEPTHS_PX = [-2, -4, -6, -8, -10, -12, -14, -16] as const;
+
+const EXTRUSION_PALETTE: Record<
   BezelFinishId,
-  { extrusionBg: string; extrusionEdge: string }
+  {
+    readonly midBand: string;
+    readonly deepBand: string;
+    readonly backCap: string;
+    readonly rimLine: string;
+  }
 > = {
   black: {
-    extrusionBg: 'linear-gradient(145deg, #323238 0%, #17171b 50%, #2a2a30 100%)',
-    extrusionEdge: 'rgba(255, 255, 255, 0.14)',
+    midBand: 'linear-gradient(155deg, #2b2b30 0%, #151518 44%, #0c0c0e 76%, #202025 100%)',
+    deepBand: 'linear-gradient(155deg, #1d1d21 0%, #0e0e10 52%, #08080a 100%)',
+    backCap: '#0d0d10',
+    rimLine: 'rgba(255, 255, 255, 0.12)',
   },
   grey: {
-    extrusionBg: 'linear-gradient(145deg, #868992 0%, #585a62 50%, #767880 100%)',
-    extrusionEdge: 'rgba(255, 255, 255, 0.28)',
+    midBand: 'linear-gradient(155deg, #888a90 0%, #5e6066 44%, #45474c 76%, #74767c 100%)',
+    deepBand: 'linear-gradient(155deg, #686a70 0%, #4b4d52 52%, #393b40 100%)',
+    backCap: '#46484d',
+    rimLine: 'rgba(255, 255, 255, 0.24)',
   },
   silver: {
-    extrusionBg: 'linear-gradient(145deg, #f4f5f8 0%, #c2c5ce 50%, #e4e6ec 100%)',
-    extrusionEdge: 'rgba(255, 255, 255, 0.75)',
+    midBand: 'linear-gradient(155deg, #eef0f4 0%, #c8cbd1 44%, #a6a9b0 76%, #dfe1e6 100%)',
+    deepBand: 'linear-gradient(155deg, #d5d8de 0%, #b4b7be 52%, #979aa2 100%)',
+    backCap: '#b9bcc2',
+    rimLine: 'rgba(255, 255, 255, 0.58)',
   },
 };
 
-const EXTRUSION_DEPTHS = [-2, -4, -6, -8, -10, -12, -14, -16] as const;
+interface DynamicPhone3DProps {
+  item: DynamicPhoneItem;
+  showBezel: boolean;
+  bezelFinish: BezelFinishId;
+  backgroundTone: number;
+  isTransparentBackdrop: boolean;
+  isCapturing: boolean;
+  customUrl: string | null;
+  reloadNonce: number;
+  override?: FrameOverride;
+  isSelected: boolean;
+  onSelectFrame: (frameIndex: number) => void;
+  onAssignAssetId: (frameIndex: number, assetId: string) => void;
+  onDropFilesOnFrame: (frameIndex: number, files: File[], rejectedCount: number) => void;
+  onToggleOverrideFit: (frameIndex: number) => void;
+  onClearOverride: (frameIndex: number) => void;
+  onOpenAssetTray: () => void;
+}
+
+const DynamicPhone3D: React.FC<DynamicPhone3DProps> = React.memo(
+  ({
+    item,
+    showBezel,
+    bezelFinish,
+    backgroundTone,
+    isTransparentBackdrop,
+    isCapturing,
+    customUrl,
+    reloadNonce,
+    override,
+    isSelected,
+    onSelectFrame,
+    onAssignAssetId,
+    onDropFilesOnFrame,
+    onToggleOverrideFit,
+    onClearOverride,
+    onOpenAssetTray,
+  }) => {
+    const finish = BEZEL_FINISHES[bezelFinish];
+    const extrusion = EXTRUSION_PALETTE[bezelFinish];
+    const itemScale = item.scale ?? 1;
+
+    const lighting = useMemo(
+      () =>
+        computeStudioLighting(
+          { x: item.rotateX, y: item.rotateY, z: item.rotateZ },
+          bezelFinish,
+          backgroundTone,
+          isTransparentBackdrop
+        ),
+      [item.rotateX, item.rotateY, item.rotateZ, bezelFinish, backgroundTone, isTransparentBackdrop]
+    );
+
+    const suppressShadow = isTransparentBackdrop && isCapturing;
+    const outerRadiusPx = showBezel ? 47 : 32;
+
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          left: '50%',
+          top: '50%',
+          zIndex: item.zIndex,
+          transformStyle: 'preserve-3d',
+          transform: `translate(-50%, -50%) translate3d(${item.x}px, ${item.y}px, 0px) scale(${itemScale}) rotateZ(${item.rotateZ}deg) rotateX(${item.rotateX}deg) rotateY(${item.rotateY}deg)`,
+        }}
+        className="will-change-transform transition-transform duration-300 ease-out"
+      >
+        {/* Grounded directional studio shadow beneath the 3D chassis */}
+        {!suppressShadow && (
+          <div
+            aria-hidden="true"
+            style={{
+              borderRadius: `${outerRadiusPx}px`,
+              transform: 'translateZ(-20px)',
+              boxShadow: lighting.castShadow,
+            }}
+            className="pointer-events-none absolute inset-0"
+          />
+        )}
+
+        {/* Machined 3D metallic chassis extrusion slices */}
+        {showBezel &&
+          EXTRUSION_DEPTHS_PX.map((depthPx, idx) => {
+            const isBackCap = idx === EXTRUSION_DEPTHS_PX.length - 1;
+            const isEdgeSlice = idx === 0 || isBackCap;
+            return (
+              <div
+                key={depthPx}
+                aria-hidden="true"
+                style={{
+                  borderRadius: `${outerRadiusPx}px`,
+                  transform: `translateZ(${depthPx}px)`,
+                  background: isBackCap
+                    ? extrusion.backCap
+                    : idx < 4
+                      ? extrusion.midBand
+                      : extrusion.deepBand,
+                  boxShadow: isEdgeSlice
+                    ? `inset 0 0 0 1px ${idx === 0 ? lighting.extrusionEdgeHighlight : extrusion.rimLine}`
+                    : `inset 0 0 0 1px ${finish.rimHighlight}`,
+                }}
+                className="pointer-events-none absolute inset-0"
+              />
+            );
+          })}
+
+        {/* Front screen & chassis face */}
+        <div
+          style={{
+            transform: 'translateZ(0px)',
+            transformStyle: 'preserve-3d',
+          }}
+          className="relative"
+        >
+          <SmartphoneMockup
+            frameIndex={item.frame}
+            showBezel={showBezel}
+            bezelFinish={bezelFinish}
+            backgroundTone={backgroundTone}
+            isTransparentBackdrop={isTransparentBackdrop}
+            isCapturing={isCapturing}
+            customUrl={customUrl}
+            reloadNonce={reloadNonce}
+            override={override}
+            isSelected={isSelected}
+            onSelectFrame={onSelectFrame}
+            onAssignAssetId={onAssignAssetId}
+            onDropFilesOnFrame={onDropFilesOnFrame}
+            onToggleOverrideFit={onToggleOverrideFit}
+            onClearOverride={onClearOverride}
+            onOpenAssetTray={onOpenAssetTray}
+            suppressOuterShadow
+          />
+
+          {/* Angle-locked sapphire glass softbox reflection & specular rim */}
+          <div
+            aria-hidden="true"
+            style={{
+              borderRadius: `${outerRadiusPx}px`,
+              background: lighting.frontGlassBackground,
+              boxShadow: showBezel ? lighting.frontBezelRimShadow : undefined,
+            }}
+            className="pointer-events-none absolute inset-0 z-30"
+          />
+        </div>
+      </div>
+    );
+  }
+);
+
+DynamicPhone3D.displayName = 'DynamicPhone3D';
 
 interface DynamicStageProps {
   scene: DynamicSceneId;
@@ -160,24 +324,17 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
     onOpenAssetTray,
   }) => {
     const config = DYNAMIC_SCENE_CONFIGS[scene];
-    const palette = EXTRUSION_FINISH_STYLES[bezelFinish];
-    const overlayRadius = showBezel ? '47px' : '32px';
 
-    // Memoize per-frame HDRI lighting rigs so static 3D scenes incur zero per-frame computation
-    const itemLights = useMemo(
-      () =>
-        config.items.map((item) =>
-          computeStudioLighting(
-            { x: item.rotateX, y: item.rotateY, z: item.rotateZ },
-            bezelFinish,
-            backgroundTone,
-            isTransparentBackdrop
-          )
-        ),
-      [config.items, bezelFinish, backgroundTone, isTransparentBackdrop]
-    );
-
-    const stageGlow = itemLights[0]?.ambientStageGlow ?? 'none';
+    const stageGlow = useMemo(() => {
+      const primary = config.items[0];
+      if (!primary) return 'none';
+      return computeStudioLighting(
+        { x: primary.rotateX, y: primary.rotateY, z: primary.rotateZ },
+        bezelFinish,
+        backgroundTone,
+        isTransparentBackdrop
+      ).ambientStageGlow;
+    }, [config.items, bezelFinish, backgroundTone, isTransparentBackdrop]);
 
     return (
       <div
@@ -198,89 +355,27 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
           />
         )}
 
-        {config.items.map((item, itemIdx) => {
-          const itemScale = item.scale ?? 1;
-          const lighting = itemLights[itemIdx];
-          const transformStr = `translate(-50%, -50%) translate3d(${item.x}px, ${item.y}px, 0px) scale(${itemScale}) rotateZ(${item.rotateZ}deg) rotateX(${item.rotateX}deg) rotateY(${item.rotateY}deg)`;
-
-          return (
-            <div
-              key={`dynamic-frame-${item.frame}`}
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                zIndex: item.zIndex,
-                transform: transformStr,
-                transformStyle: 'preserve-3d',
-              }}
-              className="transition-transform duration-300 ease-out"
-            >
-              {/* True 3D metallic chassis extrusion slices with HDRI chamfer reflection */}
-              {showBezel &&
-                EXTRUSION_DEPTHS.map((depth, sliceIdx) => {
-                  const isOuterSlice = sliceIdx === 0 || sliceIdx === EXTRUSION_DEPTHS.length - 1;
-                  const edgeColor = isOuterSlice
-                    ? lighting.extrusionEdgeHighlight
-                    : palette.extrusionEdge;
-                  return (
-                    <div
-                      key={`slice-${depth}`}
-                      aria-hidden="true"
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        borderRadius: '47px',
-                        background: isOuterSlice
-                          ? `${lighting.chamferReflectionBackground}, ${palette.extrusionBg}`
-                          : palette.extrusionBg,
-                        boxShadow:
-                          sliceIdx === EXTRUSION_DEPTHS.length - 1 &&
-                          !(isTransparentBackdrop && isCapturing)
-                            ? `inset 0 0 0 1px ${edgeColor}, ${lighting.castShadow}`
-                            : `inset 0 0 0 1px ${edgeColor}`,
-                        transform: `translateZ(${depth}px)`,
-                        pointerEvents: 'none',
-                      }}
-                    />
-                  );
-                })}
-
-              <div style={{ transform: 'translateZ(0px)' }} className="relative">
-                <SmartphoneMockup
-                  frameIndex={item.frame}
-                  showBezel={showBezel}
-                  bezelFinish={bezelFinish}
-                  backgroundTone={backgroundTone}
-                  isTransparentBackdrop={isTransparentBackdrop}
-                  isCapturing={isCapturing}
-                  customUrl={customUrl}
-                  reloadNonce={reloadNonce}
-                  override={frameOverrides[item.frame]}
-                  isSelected={selectedFrameIndex === item.frame}
-                  onSelectFrame={onSelectFrame}
-                  onAssignAssetId={onAssignAssetId}
-                  onDropFilesOnFrame={onDropFilesOnFrame}
-                  onToggleOverrideFit={onToggleOverrideFit}
-                  onClearOverride={onClearOverride}
-                  onOpenAssetTray={onOpenAssetTray}
-                  suppressOuterShadow
-                />
-
-                {/* Angle-accurate HDRI sapphire glass softbox reflection + metallic bezel lip rim */}
-                <div
-                  aria-hidden="true"
-                  style={{
-                    borderRadius: overlayRadius,
-                    background: lighting.frontGlassBackground,
-                    boxShadow: showBezel ? lighting.frontBezelRimShadow : undefined,
-                  }}
-                  className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
-                />
-              </div>
-            </div>
-          );
-        })}
+        {config.items.map((item) => (
+          <DynamicPhone3D
+            key={`dynamic-frame-${item.frame}`}
+            item={item}
+            showBezel={showBezel}
+            bezelFinish={bezelFinish}
+            backgroundTone={backgroundTone}
+            isTransparentBackdrop={isTransparentBackdrop}
+            isCapturing={isCapturing}
+            customUrl={customUrl}
+            reloadNonce={reloadNonce}
+            override={frameOverrides[item.frame]}
+            isSelected={selectedFrameIndex === item.frame}
+            onSelectFrame={onSelectFrame}
+            onAssignAssetId={onAssignAssetId}
+            onDropFilesOnFrame={onDropFilesOnFrame}
+            onToggleOverrideFit={onToggleOverrideFit}
+            onClearOverride={onClearOverride}
+            onOpenAssetTray={onOpenAssetTray}
+          />
+        ))}
       </div>
     );
   }

@@ -36,6 +36,7 @@ import {
 import {
   loadPersistedScalePercent,
   savePersistedScalePercent,
+  scheduleSavePersistedScalePercent,
 } from '../../utils/studioStorage';
 import type { MobileControlPanelId } from './MobileControlPopover';
 import { StudioRangeSlider } from './StudioRangeSlider';
@@ -47,16 +48,16 @@ const loadUrlPopover = () => import('./UrlPopover');
 const loadAssetTray = () => import('./AssetTray');
 
 const prefetchCornerTextPopover = () => {
-  void loadCornerTextPopover();
+  void loadCornerTextPopover().catch(() => {});
 };
 const prefetchMobileControlPopover = () => {
-  void loadMobileControlPopover();
+  void loadMobileControlPopover().catch(() => {});
 };
 const prefetchUrlPopover = () => {
-  void loadUrlPopover();
+  void loadUrlPopover().catch(() => {});
 };
 const prefetchAssetTray = () => {
-  void loadAssetTray();
+  void loadAssetTray().catch(() => {});
 };
 
 const CornerTextPopover = lazy(() =>
@@ -120,7 +121,6 @@ function useStageScale(
   });
 
   const rafIdRef = useRef<number | null>(null);
-  const saveTimerRef = useRef<number | null>(null);
   const latestScaleRef = useRef<number>(scalePercent);
   const lastHandledResetNonceRef = useRef<number>(scaleResetNonce);
   const cleanupPointerRef = useRef<(() => void) | null>(null);
@@ -166,11 +166,6 @@ function useStageScale(
         cancelAnimationFrame(rafIdRef.current);
         rafIdRef.current = null;
       }
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-        savePersistedScalePercent(latestScaleRef.current);
-      }
       cleanupPointerRef.current?.();
       cleanupPointerRef.current = null;
       if (stageScaleTargetRef.current) {
@@ -188,22 +183,27 @@ function useStageScale(
     }
   }, [isInactive, stageScaleTargetRef]);
 
+  const applyResetScale = useCallback(
+    (persist: boolean) => {
+      latestScaleRef.current = 100;
+      setScalePercent(100);
+      applyScaleCssVar(100);
+      if (persist) {
+        savePersistedScalePercent(100);
+      }
+    },
+    [applyScaleCssVar]
+  );
+
   const resetScale = useCallback(() => {
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    latestScaleRef.current = 100;
-    setScalePercent(100);
-    applyScaleCssVar(100);
-    savePersistedScalePercent(100);
-  }, [applyScaleCssVar]);
+    applyResetScale(true);
+  }, [applyResetScale]);
 
   useEffect(() => {
     if (scaleResetNonce === lastHandledResetNonceRef.current) return;
     lastHandledResetNonceRef.current = scaleResetNonce;
-    resetScale();
-  }, [scaleResetNonce, resetScale]);
+    applyResetScale(false);
+  }, [scaleResetNonce, applyResetScale]);
 
   const handleChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -213,14 +213,7 @@ function useStageScale(
       latestScaleRef.current = nextPercent;
       setScalePercent(nextPercent);
       applyScaleCssVar(nextPercent);
-
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-      }
-      saveTimerRef.current = window.setTimeout(() => {
-        saveTimerRef.current = null;
-        savePersistedScalePercent(nextPercent);
-      }, 150);
+      scheduleSavePersistedScalePercent(nextPercent);
     },
     [applyScaleCssVar]
   );
@@ -232,27 +225,19 @@ function useStageScale(
     }
 
     cleanupPointerRef.current?.();
-    const finishScaling = () => {
+    const onEnd = () => {
       if (stageScaleTargetRef.current) {
         delete stageScaleTargetRef.current.dataset.scaling;
       }
-      cleanupPointerRef.current = null;
-    };
-
-    const onEnd = () => {
-      finishScaling();
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
       window.removeEventListener('blur', onEnd);
+      cleanupPointerRef.current = null;
     };
     window.addEventListener('pointerup', onEnd, { once: true });
     window.addEventListener('pointercancel', onEnd, { once: true });
     window.addEventListener('blur', onEnd, { once: true });
-    cleanupPointerRef.current = () => {
-      window.removeEventListener('pointerup', onEnd);
-      window.removeEventListener('pointercancel', onEnd);
-      window.removeEventListener('blur', onEnd);
-    };
+    cleanupPointerRef.current = onEnd;
   }, [stageScaleTargetRef]);
 
   return {
@@ -456,11 +441,14 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       const node = dockRef.current;
       if (!node) return;
 
-      let rafId = 0;
+      let rafId: number | null = null;
 
       const updateDockMetrics = () => {
-        cancelAnimationFrame(rafId);
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+        }
         rafId = requestAnimationFrame(() => {
+          rafId = null;
           const vv = window.visualViewport;
           if (vv && Number.isFinite(vv.scale) && vv.scale > 1.01) {
             return;
@@ -512,6 +500,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       };
 
       updateDockMetrics();
+      const vv = window.visualViewport;
       const observer =
         typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateDockMetrics) : null;
       observer?.observe(node);
@@ -521,17 +510,20 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       node.addEventListener('animationend', updateDockMetrics);
       window.addEventListener('resize', updateDockMetrics, { passive: true });
       window.addEventListener('orientationchange', updateDockMetrics, { passive: true });
-      window.visualViewport?.addEventListener('resize', updateDockMetrics, { passive: true });
-      window.visualViewport?.addEventListener('scroll', updateDockMetrics, { passive: true });
+      vv?.addEventListener('resize', updateDockMetrics, { passive: true });
+      vv?.addEventListener('scroll', updateDockMetrics, { passive: true });
 
       return () => {
-        cancelAnimationFrame(rafId);
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
         observer?.disconnect();
         node.removeEventListener('animationend', updateDockMetrics);
         window.removeEventListener('resize', updateDockMetrics);
         window.removeEventListener('orientationchange', updateDockMetrics);
-        window.visualViewport?.removeEventListener('resize', updateDockMetrics);
-        window.visualViewport?.removeEventListener('scroll', updateDockMetrics);
+        vv?.removeEventListener('resize', updateDockMetrics);
+        vv?.removeEventListener('scroll', updateDockMetrics);
       };
     }, [isMinimized, isCapturing, isCompactDockViewport]);
 
@@ -562,10 +554,16 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
 
     if (isCapturing) return null;
 
+    const isInteractive3DTheme = activeTheme === 'dynamic-2';
+
     // Material 3 Expressive Floating Toolbar Surface Container
-    const dockSurface = isLightSurface
-      ? 'bg-[#f4f4f6]/92 border-black/10 text-neutral-900 shadow-[0_16px_44px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)]'
-      : 'bg-[#1a1a1e]/92 border-white/12 text-neutral-100 shadow-[0_20px_56px_rgba(0,0,0,0.68),0_2px_10px_rgba(0,0,0,0.4)]';
+    const dockSurface = isInteractive3DTheme
+      ? isLightSurface
+        ? 'bg-[#f4f4f6]/96 border-black/10 text-neutral-900 shadow-[0_16px_44px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)]'
+        : 'bg-[#1a1a1e]/96 border-white/12 text-neutral-100 shadow-[0_20px_56px_rgba(0,0,0,0.68),0_2px_10px_rgba(0,0,0,0.4)]'
+      : isLightSurface
+        ? 'bg-[#f4f4f6]/92 border-black/10 text-neutral-900 backdrop-blur-lg shadow-[0_16px_44px_rgba(0,0,0,0.14),0_2px_8px_rgba(0,0,0,0.06)]'
+        : 'bg-[#1a1a1e]/92 border-white/12 text-neutral-100 backdrop-blur-lg shadow-[0_20px_56px_rgba(0,0,0,0.68),0_2px_10px_rgba(0,0,0,0.4)]';
 
     // Material 3 Expressive Tonal Group Container (sub-surface capsule inside toolbar)
     const tonalGroupSurface = isLightSurface
@@ -618,7 +616,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
             onClick={onToggleMinimized}
             aria-label="Expand Kiosk"
             title="Expand Kiosk (M)"
-            className={`pointer-events-auto m3-dock-enter inline-flex items-center gap-2.5 max-w-[96vw] min-h-[48px] h-12 px-6 rounded-full border backdrop-blur-lg text-xs font-semibold tracking-tight whitespace-nowrap m3-spring transition-[border-radius,background-color,transform,box-shadow] duration-200 hover:scale-[1.02] active:scale-[0.96] active:rounded-[16px] studio-focus-ring ${dockSurface}`}
+            className={`pointer-events-auto m3-dock-enter inline-flex items-center gap-2.5 max-w-[96vw] min-h-[48px] h-12 px-6 rounded-full border text-xs font-semibold tracking-tight whitespace-nowrap m3-spring transition-[border-radius,background-color,transform,box-shadow] duration-200 hover:scale-[1.02] active:scale-[0.96] active:rounded-[16px] studio-focus-ring ${dockSurface}`}
           >
             <SlidersHorizontal className="w-4 h-4 shrink-0 opacity-85" aria-hidden="true" />
             <span>Kiosk</span>
@@ -721,7 +719,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <nav
                 ref={setDockElement}
                 aria-label="Kiosk controls"
-                className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border backdrop-blur-lg p-1 sm:p-1.5 ${dockSurface}`}
+                className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border p-1 sm:p-1.5 ${dockSurface}`}
               >
                 {hasLoadedCornerTextRef.current && (
                   <Suspense fallback={null}>
@@ -804,8 +802,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 onClick={() => onToggleMobilePanel('scene')}
                 aria-expanded={activeMobilePanel === 'scene'}
                 aria-controls="studio-mobile-scene-panel"
-                aria-label={`${activeTheme === 'freefall' ? 'Stage' : 'Scene'}: ${SCENE_STAGE_LABELS[activeScene]}`}
-                title={`${activeTheme === 'freefall' ? 'Stage' : 'Scene'}: ${activeSceneShortLabel}`}
+                aria-label={`${isInteractive3DTheme ? 'Stage' : 'Scene'}: ${SCENE_STAGE_LABELS[activeScene]}`}
+                title={`${isInteractive3DTheme ? 'Stage' : 'Scene'}: ${activeSceneShortLabel}`}
                 className={`${compactIconBtn} ${
                   activeMobilePanel === 'scene' ? iconBtnActive : iconBtnIdle
                 }`}
@@ -813,14 +811,14 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 <Layers className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
 
-              {activeTheme === 'freefall' && (
+              {isInteractive3DTheme && (
                 <button
                   type="button"
                   data-freefall-toggle-trigger="true"
                   onClick={onToggleFreefallPanel}
                   aria-expanded={freefallPanelOpen}
                   aria-controls="studio-freefall-controls"
-                  aria-label="Dynamic 3D XYZ rotation controls"
+                  aria-label="Dynamic WebGL 3D controls"
                   title="XYZ Rotation"
                   className={`${compactIconBtn} ${
                     freefallPanelOpen ? iconBtnActive : iconBtnIdle
@@ -1057,7 +1055,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
         <nav
           ref={setDockElement}
           aria-label="Kiosk controls"
-          className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-16px)] sm:max-w-[calc(100vw-24px)] lg:max-w-[calc(100vw-32px)] rounded-full border backdrop-blur-lg p-1.5 ${dockSurface}`}
+          className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-16px)] sm:max-w-[calc(100vw-24px)] lg:max-w-[calc(100vw-32px)] rounded-full border p-1.5 ${dockSurface}`}
         >
           {hasLoadedCornerTextRef.current && (
             <Suspense fallback={null}>
@@ -1100,7 +1098,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               />
 
               {/* 1. Material 3 Expressive Connected Scene/Stage Button Group (+ XYZ Rotation for Dynamic) */}
-              {activeTheme === 'freefall' ? (
+              {isInteractive3DTheme ? (
                 <div
                   className={`flex flex-nowrap items-center gap-2 min-h-[44px] h-11 py-1.5 pl-3 pr-1.5 rounded-full shrink-0 ${tonalGroupSurface}`}
                 >
@@ -1109,12 +1107,12 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                       isLightSurface ? 'text-neutral-600' : 'text-neutral-400'
                     }`}
                   >
-                    Stage
+                    Color
                   </span>
                   <div
                     className="flex flex-nowrap items-center gap-[3px] shrink-0"
                     role="group"
-                    aria-label="Dynamic 3D device stage"
+                    aria-label="Dynamic 3D smartphone colorway"
                   >
                     {visibleThemeScenes.map((scene, idx) =>
                       renderConnectedSceneButton(scene, idx, idx, visibleThemeScenes.length)
@@ -1129,8 +1127,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                     aria-controls="studio-freefall-controls"
                     title={
                       freefallPanelOpen
-                        ? 'Hide Dynamic 3D XYZ rotation controls'
-                        : 'Show Dynamic 3D XYZ rotation controls'
+                        ? 'Hide 3D XYZ rotation controls'
+                        : 'Show 3D XYZ rotation controls'
                     }
                     className={`${toggleBtnBase} ${
                       freefallPanelOpen ? toggleBtnActive : toggleBtnIdle

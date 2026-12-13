@@ -13,6 +13,7 @@ import { Upload } from 'lucide-react';
 import type { MobileControlPanelId } from './components/controls/MobileControlPopover';
 import { ScreenshotButton } from './components/controls/ScreenshotButton';
 import { StageComposition } from './stages/StageComposition';
+import { SplashScreen } from './components/SplashScreen';
 import { StudioControls } from './components/controls/StudioControls';
 import { StudioErrorBoundary } from './components/StudioErrorBoundary';
 import { StudioToastHost, StudioToastHostHandle } from './components/StudioToastHost';
@@ -32,8 +33,8 @@ import {
   CharismaSceneId,
   CornerTextSize,
   CornerTextTone,
+  Dynamic2SceneId,
   DynamicSceneId,
-  FreefallSceneId,
   getAdaptiveCornerTextColor,
   getStudioBackgroundStyle,
   getThemeForScene,
@@ -41,8 +42,8 @@ import {
   HourglassSceneId,
   isAngleScene,
   isCharismaScene,
+  isDynamic2Scene,
   isDynamicScene,
-  isFreefallScene,
   isGridScene,
   isHourglassScene,
   isLiveActionScene,
@@ -67,6 +68,7 @@ import {
   flushScheduledStudioSettings,
   loadPersistedScalePercent,
   loadStudioSettings,
+  resetStudioStorage,
   savePersistedScalePercent,
   scheduleSaveStudioSettings,
 } from './utils/studioStorage';
@@ -109,10 +111,10 @@ export function App() {
   const [lastLiveActionScene, setLastLiveActionScene] = useState<LiveActionSceneId>(() =>
     isLiveActionScene(initialSettings.activeScene) ? initialSettings.activeScene : 'live-grip'
   );
-  const [lastFreefallScene, setLastFreefallScene] = useState<FreefallSceneId>(() =>
-    isFreefallScene(initialSettings.activeScene)
+  const [lastDynamic2Scene, setLastDynamic2Scene] = useState<Dynamic2SceneId>(() =>
+    isDynamic2Scene(initialSettings.activeScene)
       ? initialSettings.activeScene
-      : 'freefall-pixel-11-pro'
+      : 'dynamic2-grey'
   );
   const [freefallPanelOpen, setFreefallPanelOpen] = useState(true);
   const [backgroundTone, setBackgroundTone] = useState<number>(initialSettings.backgroundTone);
@@ -152,8 +154,10 @@ export function App() {
   const toastRef = useRef<StudioToastHostHandle | null>(null);
   const assetsRef = useRef<UploadedAsset[]>([]);
   const activeObjectUrlsRef = useRef<Set<string>>(new Set());
+  const assetBatchEpochRef = useRef(0);
   const isMountedRef = useRef(true);
   const didMountSettingsRef = useRef(false);
+  const skipNextSettingsSaveRef = useRef(false);
   const dragDepthRef = useRef(0);
   const captureInFlightRef = useRef(false);
   const hasLoadedAssetTrayRef = useRef(false);
@@ -183,8 +187,24 @@ export function App() {
 
   const revokeObjectUrl = useCallback((url: string) => {
     if (activeObjectUrlsRef.current.delete(url)) {
-      URL.revokeObjectURL(url);
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore already-revoked or invalid URLs cleanly
+      }
     }
+  }, []);
+
+  const revokeAllObjectUrls = useCallback(() => {
+    const tracked = activeObjectUrlsRef.current;
+    tracked.forEach((url) => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore already-revoked URLs cleanly
+      }
+    });
+    tracked.clear();
   }, []);
 
   const activeTheme: StudioThemeId = getThemeForScene(activeScene);
@@ -214,8 +234,19 @@ export function App() {
   visibleFrameCountRef.current = visibleFrameCount;
 
   useEffect(() => {
+    setSelectedFrameIndex((current) => {
+      if (current === null) return 1;
+      return current > visibleFrameCount ? 1 : current;
+    });
+  }, [visibleFrameCount]);
+
+  useEffect(() => {
     if (!didMountSettingsRef.current) {
       didMountSettingsRef.current = true;
+      return;
+    }
+    if (skipNextSettingsSaveRef.current) {
+      skipNextSettingsSaveRef.current = false;
       return;
     }
     scheduleSaveStudioSettings({
@@ -259,7 +290,6 @@ export function App() {
 
   useEffect(() => {
     isMountedRef.current = true;
-    const trackedUrls = activeObjectUrlsRef.current;
     const clearDragOverlay = () => {
       dragDepthRef.current = 0;
       setIsWindowDragOver(false);
@@ -267,23 +297,29 @@ export function App() {
     const handleFlushStorage = () => {
       flushScheduledStudioSettings();
     };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        clearDragOverlay();
+        flushScheduledStudioSettings();
+      }
+    };
     window.addEventListener('dragend', clearDragOverlay);
     window.addEventListener('blur', clearDragOverlay);
     window.addEventListener('pagehide', handleFlushStorage);
     window.addEventListener('beforeunload', handleFlushStorage);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       isMountedRef.current = false;
+      assetBatchEpochRef.current += 1;
       flushScheduledStudioSettings();
       window.removeEventListener('dragend', clearDragOverlay);
       window.removeEventListener('blur', clearDragOverlay);
       window.removeEventListener('pagehide', handleFlushStorage);
       window.removeEventListener('beforeunload', handleFlushStorage);
-      trackedUrls.forEach((url) => {
-        URL.revokeObjectURL(url);
-      });
-      trackedUrls.clear();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      revokeAllObjectUrls();
     };
-  }, []);
+  }, [revokeAllObjectUrls]);
 
   useEffect(() => {
     if (selectedFrameIndex !== null && (selectedFrameIndex < 1 || selectedFrameIndex > visibleFrameCount)) {
@@ -307,11 +343,32 @@ export function App() {
         return;
       }
 
-      const { prepareUploadedAssetsBatch } = await import('./utils/assetFiles');
-      const { prepared, failedCount } = await prepareUploadedAssetsBatch(files, 4);
+      const batchEpoch = assetBatchEpochRef.current;
+      let prepared: UploadedAsset[] = [];
+      let failedCount = 0;
+      try {
+        const { prepareUploadedAssetsBatch } = await import('./utils/assetFiles');
+        const batchResult = await prepareUploadedAssetsBatch(files, 4);
+        prepared = batchResult.prepared;
+        failedCount = batchResult.failedCount;
+      } catch {
+        if (isMountedRef.current) {
+          toastRef.current?.show(
+            'Could not load the selected image file. Please try a PNG, JPG, WebP, or GIF.',
+            'error'
+          );
+        }
+        return;
+      }
 
-      if (!isMountedRef.current) {
-        prepared.forEach((asset) => URL.revokeObjectURL(asset.objectUrl));
+      if (!isMountedRef.current || assetBatchEpochRef.current !== batchEpoch) {
+        prepared.forEach((asset) => {
+          try {
+            URL.revokeObjectURL(asset.objectUrl);
+          } catch {
+            // Ignore revocation errors cleanly
+          }
+        });
         return;
       }
 
@@ -500,14 +557,13 @@ export function App() {
   );
 
   const handleClearAssets = useCallback(() => {
-    assetsRef.current.forEach((asset) => {
-      revokeObjectUrl(asset.objectUrl);
-    });
+    assetBatchEpochRef.current += 1;
+    revokeAllObjectUrls();
     assetsRef.current = [];
     setAssets([]);
     setFrameOverrides({});
     toastRef.current?.show('Cleared all uploaded assets.', 'info');
-  }, [revokeObjectUrl]);
+  }, [revokeAllObjectUrls]);
 
   const handleSelectBackgroundTone = useCallback((tone: number) => {
     setIsTransparentBackdrop(false);
@@ -543,7 +599,7 @@ export function App() {
   }, []);
 
   const handleSelectScene = useCallback((scene: StudioPageId) => {
-    if (!isFreefallScene(scene)) {
+    if (!isDynamic2Scene(scene)) {
       setFreefallInteracting(false);
     }
     setActiveScene(scene);
@@ -556,6 +612,8 @@ export function App() {
       setLastWaveScene(scene);
     } else if (isDynamicScene(scene)) {
       setLastDynamicScene(scene);
+    } else if (isDynamic2Scene(scene)) {
+      setLastDynamic2Scene(scene);
     } else if (isTerminalScene(scene)) {
       setLastTerminalScene(scene);
     } else if (isScribeScene(scene)) {
@@ -564,8 +622,6 @@ export function App() {
       setLastHourglassScene(scene);
     } else if (isLiveActionScene(scene)) {
       setLastLiveActionScene(scene);
-    } else if (isFreefallScene(scene)) {
-      setLastFreefallScene(scene);
     } else {
       setLastGridScene(scene);
     }
@@ -573,7 +629,7 @@ export function App() {
 
   const handleSelectTheme = useCallback(
     (theme: StudioThemeId) => {
-      if (theme !== 'freefall') {
+      if (theme !== 'dynamic-2') {
         setFreefallInteracting(false);
       }
       if (theme === 'angles') {
@@ -584,6 +640,9 @@ export function App() {
         setActiveScene((current) => (isWaveScene(current) ? current : lastWaveScene));
       } else if (theme === 'dynamic') {
         setActiveScene((current) => (isDynamicScene(current) ? current : lastDynamicScene));
+      } else if (theme === 'dynamic-2') {
+        setFreefallPanelOpen(true);
+        setActiveScene((current) => (isDynamic2Scene(current) ? current : lastDynamic2Scene));
       } else if (theme === 'terminal') {
         setActiveScene((current) => (isTerminalScene(current) ? current : lastTerminalScene));
       } else if (theme === 'scribe') {
@@ -592,9 +651,6 @@ export function App() {
         setActiveScene((current) => (isHourglassScene(current) ? current : lastHourglassScene));
       } else if (theme === 'live-action') {
         setActiveScene((current) => (isLiveActionScene(current) ? current : lastLiveActionScene));
-      } else if (theme === 'freefall') {
-        setFreefallPanelOpen(true);
-        setActiveScene((current) => (isFreefallScene(current) ? current : lastFreefallScene));
       } else {
         setActiveScene((current) => (isGridScene(current) ? current : lastGridScene));
       }
@@ -602,8 +658,8 @@ export function App() {
     [
       lastAngleScene,
       lastCharismaScene,
+      lastDynamic2Scene,
       lastDynamicScene,
-      lastFreefallScene,
       lastGridScene,
       lastHourglassScene,
       lastLiveActionScene,
@@ -768,12 +824,25 @@ export function App() {
   }, []);
 
   const handleRecoverResetSettings = useCallback(() => {
-    assetsRef.current.forEach((asset) => {
-      revokeObjectUrl(asset.objectUrl);
-    });
+    assetBatchEpochRef.current += 1;
+    revokeAllObjectUrls();
+    resetStudioStorage();
+    skipNextSettingsSaveRef.current = true;
     assetsRef.current = [];
+    dragDepthRef.current = 0;
+    captureInFlightRef.current = false;
     setAssets([]);
     setActiveScene(DEFAULT_STUDIO_SETTINGS.activeScene);
+    setLastGridScene(1);
+    setLastAngleScene('peek');
+    setLastCharismaScene('duo');
+    setLastWaveScene('wave-2');
+    setLastDynamicScene('dynamic-1');
+    setLastTerminalScene('desktop');
+    setLastScribeScene('tablet-1');
+    setLastHourglassScene('watch-1');
+    setLastLiveActionScene('live-grip');
+    setLastDynamic2Scene('dynamic2-grey');
     setBackgroundTone(DEFAULT_STUDIO_SETTINGS.backgroundTone);
     setIsTransparentBackdrop(DEFAULT_STUDIO_SETTINGS.isTransparentBackdrop);
     setShowBezel(DEFAULT_STUDIO_SETTINGS.showBezel);
@@ -792,10 +861,14 @@ export function App() {
     setCornerTextPopoverOpen(false);
     setActiveMobilePanel(null);
     setIsMinimized(false);
+    setIsCapturing(false);
+    setIsCaptureBusy(false);
+    setIsWindowDragOver(false);
     setScaleResetNonce((prev) => prev + 1);
-    savePersistedScalePercent(100);
+    toastRef.current?.clear();
     if (stageContentRef.current) {
       stageContentRef.current.style.setProperty('--stage-user-scale', '1');
+      delete stageContentRef.current.dataset.scaling;
       const currentFit = parseFloat(stageContentRef.current.style.getPropertyValue('--stage-fit-scale'));
       if (!Number.isFinite(currentFit) || Math.abs(currentFit - 1) < 0.001) {
         stageContentRef.current.dataset.nativeScale = 'true';
@@ -803,7 +876,7 @@ export function App() {
         delete stageContentRef.current.dataset.nativeScale;
       }
     }
-  }, [revokeObjectUrl]);
+  }, [revokeAllObjectUrls]);
 
   const handleScreenshot = useCallback(async () => {
     if (captureInFlightRef.current) return;
@@ -952,12 +1025,18 @@ export function App() {
       setIsWindowDragOver(false);
       if (!hasFilePayload(event.dataTransfer)) return;
       event.preventDefault();
-      const snapshot = captureDataTransferSnapshot(event.dataTransfer);
-      const { extractImageFilesFromSnapshot } = await import('./utils/assetFiles');
-      const { files, rejectedCount } = await extractImageFilesFromSnapshot(snapshot);
-      if (!isMountedRef.current) return;
-      if (files.length > 0 || rejectedCount > 0) {
-        await addPreparedFiles(files, rejectedCount, selectedFrameIndex ?? 1);
+      try {
+        const snapshot = captureDataTransferSnapshot(event.dataTransfer);
+        const { extractImageFilesFromSnapshot } = await import('./utils/assetFiles');
+        const { files, rejectedCount } = await extractImageFilesFromSnapshot(snapshot);
+        if (!isMountedRef.current) return;
+        if (files.length > 0 || rejectedCount > 0) {
+          await addPreparedFiles(files, rejectedCount, selectedFrameIndex ?? 1);
+        }
+      } catch {
+        if (isMountedRef.current) {
+          toastRef.current?.show('Could not read the dropped image files.', 'error');
+        }
       }
     },
     [addPreparedFiles, selectedFrameIndex]
@@ -989,7 +1068,7 @@ export function App() {
 
   const isEdgeBleedScene = deferredScene === 20 || deferredScene === 'wave-20';
   const isFreefallPanelVisible =
-    activeTheme === 'freefall' &&
+    activeTheme === 'dynamic-2' &&
     freefallPanelOpen &&
     !isCapturing &&
     !isMinimized &&
@@ -1103,7 +1182,8 @@ export function App() {
             <FreefallControls
               isOpen={isFreefallPanelVisible}
               isLightSurface={isLightSurface}
-              activeScene={isFreefallScene(activeScene) ? activeScene : lastFreefallScene}
+              activeScene={isDynamic2Scene(activeScene) ? activeScene : lastDynamic2Scene}
+              onSelectScene={handleSelectScene}
               onClose={handleCloseFreefallPanel}
             />
           </Suspense>
@@ -1188,6 +1268,8 @@ export function App() {
           </div>
         </div>
       )}
+
+      <SplashScreen hidden={isCapturing} />
     </div>
   );
 }

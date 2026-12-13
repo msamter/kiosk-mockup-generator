@@ -56,12 +56,13 @@ export const StudioToastHost = React.memo(
     const show = useCallback(
       (message: string, tone: StudioToast['tone'] = 'info', durationMs = 3400) => {
         clearTimer();
+        const safeDuration = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 3400;
         const id = nextIdRef.current++;
         setToast({ id, message, tone });
         timerRef.current = window.setTimeout(() => {
           timerRef.current = null;
           setToast((current) => (current?.id === id ? null : current));
-        }, durationMs);
+        }, safeDuration);
       },
       [clearTimer]
     );

@@ -54,6 +54,7 @@ export const StudioRangeSlider: React.FC<StudioRangeSliderProps> = React.memo(
       cleanupPointerRef.current?.();
       cleanupPointerRef.current = null;
       setIsDragging(false);
+      setIsFocused(false);
     }, [disabled]);
 
     const span = max - min;

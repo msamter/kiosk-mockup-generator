@@ -98,12 +98,16 @@ export function useFrameDropZone({
         return;
       }
 
-      const snapshot = captureDataTransferSnapshot(event.dataTransfer);
-      const { extractImageFilesFromSnapshot } = await import('../utils/assetFiles');
-      const { files, rejectedCount } = await extractImageFilesFromSnapshot(snapshot);
-      if (!isMountedRef.current) return;
-      if (files.length > 0 || rejectedCount > 0) {
-        onDropFilesOnFrame(frameIndex, files, rejectedCount);
+      try {
+        const snapshot = captureDataTransferSnapshot(event.dataTransfer);
+        const { extractImageFilesFromSnapshot } = await import('../utils/assetFiles');
+        const { files, rejectedCount } = await extractImageFilesFromSnapshot(snapshot);
+        if (!isMountedRef.current) return;
+        if (files.length > 0 || rejectedCount > 0) {
+          onDropFilesOnFrame(frameIndex, files, rejectedCount);
+        }
+      } catch {
+        // Ignore unreadable OS drop payloads cleanly
       }
     },
     [frameIndex, onAssignAssetId, onDropFilesOnFrame, onSelectFrame, selectOnDrop]

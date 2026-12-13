@@ -133,6 +133,10 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
 
     useEffect(() => {
       if (!activePanel) return;
+      if (restoreFocusRafRef.current !== null) {
+        cancelAnimationFrame(restoreFocusRafRef.current);
+        restoreFocusRafRef.current = null;
+      }
 
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
@@ -208,8 +212,8 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
 
     const headerTitle =
       activePanel === 'scene'
-        ? activeTheme === 'freefall'
-          ? 'Stage'
+        ? activeTheme === 'dynamic-2'
+          ? 'Colorway'
           : 'Scene'
         : activePanel === 'backdrop'
           ? 'Backdrop'
@@ -243,12 +247,7 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
 
     const renderSceneButton = (scene: StudioPageId) => {
       const isSelected = activeScene === scene;
-      const label =
-        scene === 'freefall-pixel-11-pro'
-          ? 'Google Pixel 11 Pro'
-          : scene === 'freefall-iphone-18-pro'
-            ? 'Apple iPhone 18 Pro'
-            : SCENE_BUTTON_LABELS[scene];
+      const label = SCENE_BUTTON_LABELS[scene];
       const isNumeric = /^\d+$/.test(label);
       return (
         <button

@@ -352,6 +352,20 @@ function frameCanvasToAspectRatio(
 
 function exportCanvasAsPng(canvas: HTMLCanvasElement, filename: string): Promise<void> {
   return new Promise((resolve, reject) => {
+    const triggerDownload = (href: string) => {
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      document.body.appendChild(link);
+      try {
+        link.click();
+      } finally {
+        if (link.parentNode) {
+          link.parentNode.removeChild(link);
+        }
+      }
+    };
+
     if (typeof canvas.toBlob === 'function') {
       canvas.toBlob((blob) => {
         if (!blob) {
@@ -359,26 +373,35 @@ function exportCanvasAsPng(canvas: HTMLCanvasElement, filename: string): Promise
           return;
         }
         const blobUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = blobUrl;
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
-        resolve();
+        try {
+          triggerDownload(blobUrl);
+          window.setTimeout(() => {
+            try {
+              URL.revokeObjectURL(blobUrl);
+            } catch {
+              // Ignore revocation errors cleanly
+            }
+          }, 15000);
+          resolve();
+        } catch (err) {
+          try {
+            URL.revokeObjectURL(blobUrl);
+          } catch {
+            // Ignore revocation errors cleanly
+          }
+          reject(err instanceof Error ? err : new Error('Failed to download PNG screenshot.'));
+        }
       }, 'image/png');
       return;
     }
 
-    const dataUrl = canvas.toDataURL('image/png');
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    resolve();
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      triggerDownload(dataUrl);
+      resolve();
+    } catch (err) {
+      reject(err instanceof Error ? err : new Error('Failed to encode PNG screenshot.'));
+    }
   });
 }
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw, Trash2 } from 'lucide-react';
+import { resetFreefallStore } from '../utils/freefallStore';
 import { resetStudioStorage } from '../utils/studioStorage';
 
 interface StudioErrorBoundaryProps {
@@ -11,6 +12,7 @@ interface StudioErrorBoundaryState {
   hasError: boolean;
   errorMessage: string | null;
   recoveryKey: number;
+  consecutiveErrors: number;
 }
 
 export class StudioErrorBoundary extends React.Component<
@@ -23,6 +25,7 @@ export class StudioErrorBoundary extends React.Component<
       hasError: false,
       errorMessage: null,
       recoveryKey: 0,
+      consecutiveErrors: 0,
     };
   }
 
@@ -36,11 +39,15 @@ export class StudioErrorBoundary extends React.Component<
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     // Log silently to the browser console for debugging without leaking stack traces to the UI
     console.error('StudioErrorBoundary caught an error:', error, info.componentStack);
+    this.setState((prev) => ({
+      consecutiveErrors: prev.consecutiveErrors + 1,
+    }));
   }
 
-  private handleReloadStage = () => {
+  private handleReloadView = () => {
     const msg = this.state.errorMessage ?? '';
-    if (/dynamically imported module|Loading chunk|ChunkLoadError/i.test(msg)) {
+    const isChunkLoadError = /dynamically imported module|Loading chunk|ChunkLoadError/i.test(msg);
+    if (isChunkLoadError || this.state.consecutiveErrors >= 2) {
       window.location.reload();
       return;
     }
@@ -53,11 +60,17 @@ export class StudioErrorBoundary extends React.Component<
 
   private handleResetSettings = () => {
     resetStudioStorage();
-    this.props.onResetSettings?.();
+    resetFreefallStore();
+    try {
+      this.props.onResetSettings?.();
+    } catch {
+      // Fall through cleanly so the boundary still remounts into a clean default state
+    }
     this.setState((prev) => ({
       hasError: false,
       errorMessage: null,
       recoveryKey: prev.recoveryKey + 1,
+      consecutiveErrors: 0,
     }));
   };
 
@@ -67,7 +80,7 @@ export class StudioErrorBoundary extends React.Component<
         <div
           role="alert"
           aria-live="assertive"
-          className="min-h-dvh w-full bg-[#0b0b0d] text-neutral-100 flex items-center justify-center p-6"
+          className="fixed inset-0 z-[100] overflow-y-auto bg-[#0b0b0d] text-neutral-100 flex items-center justify-center p-6"
         >
           <div className="w-full max-w-md rounded-[28px] border border-white/12 bg-[#16161a] p-6 shadow-[0_24px_64px_rgba(0,0,0,0.65)] space-y-5">
             <div className="flex items-start gap-3.5">
@@ -79,11 +92,11 @@ export class StudioErrorBoundary extends React.Component<
               </span>
               <div className="space-y-1 min-w-0">
                 <h1 className="text-base font-semibold tracking-tight text-white">
-                  Showcase stage hit an unexpected error
+                  Showcase view hit an unexpected error
                 </h1>
                 <p className="text-xs leading-relaxed text-neutral-400">
-                  Reload the stage to try rendering again, or reset saved studio preferences back to
-                  defaults.
+                  Reload the view to try rendering again, or reset saved studio preferences back to
+                  safe defaults.
                 </p>
               </div>
             </div>
@@ -97,11 +110,11 @@ export class StudioErrorBoundary extends React.Component<
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={this.handleReloadStage}
+                onClick={this.handleReloadView}
                 className="inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-full bg-white text-neutral-950 hover:bg-neutral-200 text-xs font-semibold tracking-tight transition-colors studio-focus-ring"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Reload Stage</span>
+                <span>Reload View</span>
               </button>
 
               <button

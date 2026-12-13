@@ -58,18 +58,25 @@ export const DEFAULT_STUDIO_SETTINGS: PersistedStudioSettings = {
 
 let pendingSettingsTimer: number | null = null;
 let pendingSettingsSnapshot: PersistedStudioSettings | null = null;
+let pendingScaleTimer: number | null = null;
+let pendingScaleSnapshot: number | null = null;
 
 function sanitizeSettings(raw: unknown): PersistedStudioSettings {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ...DEFAULT_STUDIO_SETTINGS };
   }
 
   const parsed = raw as Partial<PersistedStudioSettings>;
 
+  const legacyScene = parsed.activeScene as string;
   const rawScene =
-    (parsed.activeScene as string) === 'freefall-1'
-      ? 'freefall-pixel-11-pro'
-      : parsed.activeScene;
+    legacyScene === 'freefall-1' ||
+    legacyScene === 'freefall-pixel-11-pro' ||
+    legacyScene === 'freefall-iphone-18-pro'
+      ? 'dynamic2-grey'
+      : legacyScene === 'live-stand' || legacyScene === 'live-oak' || legacyScene === 'live-draped'
+        ? 'live-grip'
+        : parsed.activeScene;
 
   const activeScene = VALID_SCENE_IDS.has(rawScene as StudioPageId)
     ? (rawScene as StudioPageId)
@@ -107,7 +114,7 @@ function sanitizeSettings(raw: unknown): PersistedStudioSettings {
 
   const cornerText =
     typeof parsed.cornerText === 'string'
-      ? parsed.cornerText.slice(0, MAX_CORNER_TEXT_LENGTH)
+      ? parsed.cornerText.replace(/[\u0000-\u001F\u007F]/g, '').slice(0, MAX_CORNER_TEXT_LENGTH)
       : DEFAULT_STUDIO_SETTINGS.cornerText;
 
   const cornerTextSize = VALID_CORNER_TEXT_SIZES.has(parsed.cornerTextSize as CornerTextSize)
@@ -145,7 +152,15 @@ function safeWriteStorage(key: string, value: string): void {
   try {
     window.localStorage.setItem(key, value);
   } catch {
-    // Ignore storage quota or sandboxed iframe access errors cleanly
+    // Ignore storage quota, private browsing, or sandboxed iframe access errors cleanly
+  }
+}
+
+function safeWriteJsonStorage(key: string, payload: unknown): void {
+  try {
+    safeWriteStorage(key, JSON.stringify(payload));
+  } catch {
+    // Ignore JSON serialization errors cleanly
   }
 }
 
@@ -180,7 +195,7 @@ function writeSanitizedStudioSettings(sanitized: PersistedStudioSettings): void 
     schemaVersion: STORAGE_SCHEMA_VERSION,
     ...sanitized,
   };
-  safeWriteStorage(STUDIO_SETTINGS_KEY, JSON.stringify(payload));
+  safeWriteJsonStorage(STUDIO_SETTINGS_KEY, payload);
 }
 
 export function scheduleSaveStudioSettings(settings: PersistedStudioSettings): void {
@@ -198,24 +213,14 @@ export function scheduleSaveStudioSettings(settings: PersistedStudioSettings): v
   }, SETTINGS_SAVE_DEBOUNCE_MS);
 }
 
-export function flushScheduledStudioSettings(): void {
-  if (typeof window === 'undefined') return;
-  if (pendingSettingsTimer !== null) {
-    window.clearTimeout(pendingSettingsTimer);
-    pendingSettingsTimer = null;
-  }
-  if (pendingSettingsSnapshot) {
-    writeSanitizedStudioSettings(pendingSettingsSnapshot);
-    pendingSettingsSnapshot = null;
-  }
-}
-
 export function loadPersistedScalePercent(): number {
   if (typeof window === 'undefined') return 100;
   try {
     const raw = safeReadStorage(STUDIO_SCALE_KEY) ?? safeReadStorage(LEGACY_STUDIO_SCALE_KEY);
     if (!raw) return 100;
-    const parsed = Number(raw);
+    const trimmed = raw.trim();
+    if (!trimmed) return 100;
+    const parsed = Number(trimmed);
     if (Number.isFinite(parsed)) {
       return Math.max(75, Math.min(110, Math.round(parsed)));
     }
@@ -228,8 +233,49 @@ export function loadPersistedScalePercent(): number {
 export function savePersistedScalePercent(scalePercent: number): void {
   if (typeof window === 'undefined') return;
   if (!Number.isFinite(scalePercent)) return;
+  if (pendingScaleTimer !== null) {
+    window.clearTimeout(pendingScaleTimer);
+    pendingScaleTimer = null;
+  }
+  pendingScaleSnapshot = null;
   const clamped = Math.max(75, Math.min(110, Math.round(scalePercent)));
   safeWriteStorage(STUDIO_SCALE_KEY, String(clamped));
+}
+
+export function scheduleSavePersistedScalePercent(scalePercent: number): void {
+  if (typeof window === 'undefined') return;
+  if (!Number.isFinite(scalePercent)) return;
+  pendingScaleSnapshot = Math.max(75, Math.min(110, Math.round(scalePercent)));
+  if (pendingScaleTimer !== null) {
+    window.clearTimeout(pendingScaleTimer);
+  }
+  pendingScaleTimer = window.setTimeout(() => {
+    pendingScaleTimer = null;
+    if (pendingScaleSnapshot !== null) {
+      safeWriteStorage(STUDIO_SCALE_KEY, String(pendingScaleSnapshot));
+      pendingScaleSnapshot = null;
+    }
+  }, SETTINGS_SAVE_DEBOUNCE_MS);
+}
+
+export function flushScheduledStudioSettings(): void {
+  if (typeof window === 'undefined') return;
+  if (pendingSettingsTimer !== null) {
+    window.clearTimeout(pendingSettingsTimer);
+    pendingSettingsTimer = null;
+  }
+  if (pendingSettingsSnapshot) {
+    writeSanitizedStudioSettings(pendingSettingsSnapshot);
+    pendingSettingsSnapshot = null;
+  }
+  if (pendingScaleTimer !== null) {
+    window.clearTimeout(pendingScaleTimer);
+    pendingScaleTimer = null;
+  }
+  if (pendingScaleSnapshot !== null) {
+    safeWriteStorage(STUDIO_SCALE_KEY, String(pendingScaleSnapshot));
+    pendingScaleSnapshot = null;
+  }
 }
 
 export function loadRecentUrls(): RecentUrlEntry[] {
@@ -273,6 +319,9 @@ export function loadRecentUrls(): RecentUrlEntry[] {
 }
 
 export function recordRecentUrl(rawUrl: string): RecentUrlEntry[] {
+  if (typeof rawUrl !== 'string' || rawUrl.trim().toLowerCase().startsWith('blob:')) {
+    return loadRecentUrls();
+  }
   const validated = normalizeAndValidateUrl(rawUrl);
   if (!validated.ok) {
     return loadRecentUrls();
@@ -284,25 +333,33 @@ export function recordRecentUrl(rawUrl: string): RecentUrlEntry[] {
     ...existing,
   ].slice(0, MAX_RECENT_URLS);
 
-  safeWriteStorage(STUDIO_RECENT_URLS_KEY, JSON.stringify(next));
+  safeWriteJsonStorage(STUDIO_RECENT_URLS_KEY, next);
   return next;
 }
 
 export function removeRecentUrl(targetUrl: string): RecentUrlEntry[] {
   const next = loadRecentUrls().filter((entry) => entry.url !== targetUrl);
-  safeWriteStorage(STUDIO_RECENT_URLS_KEY, JSON.stringify(next));
+  safeWriteJsonStorage(STUDIO_RECENT_URLS_KEY, next);
   return next;
 }
 
 /**
- * Clears all persisted Kiosk preferences and recent URLs cleanly for recovery or reset flows.
+ * Clears all persisted Kiosk preferences, pending debounced writes, and recent URLs cleanly
+ * for recovery or reset flows.
  */
 export function resetStudioStorage(): void {
-  if (typeof window !== 'undefined' && pendingSettingsTimer !== null) {
-    window.clearTimeout(pendingSettingsTimer);
-    pendingSettingsTimer = null;
+  if (typeof window !== 'undefined') {
+    if (pendingSettingsTimer !== null) {
+      window.clearTimeout(pendingSettingsTimer);
+      pendingSettingsTimer = null;
+    }
+    if (pendingScaleTimer !== null) {
+      window.clearTimeout(pendingScaleTimer);
+      pendingScaleTimer = null;
+    }
   }
   pendingSettingsSnapshot = null;
+  pendingScaleSnapshot = null;
   safeRemoveStorage(STUDIO_SETTINGS_KEY);
   safeRemoveStorage(LEGACY_STUDIO_SETTINGS_KEY);
   safeRemoveStorage(STUDIO_SCALE_KEY);

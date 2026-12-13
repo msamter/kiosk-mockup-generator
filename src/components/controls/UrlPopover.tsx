@@ -67,6 +67,10 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
 
     useEffect(() => {
       if (!isOpen) return;
+      if (restoreFocusRafRef.current !== null) {
+        cancelAnimationFrame(restoreFocusRafRef.current);
+        restoreFocusRafRef.current = null;
+      }
       syncPopoverAnchor();
       setInputValue(activeUrl ?? '');
       setError(null);
@@ -102,18 +106,19 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
         }
       };
 
+      const vv = window.visualViewport;
       window.addEventListener('keydown', handleKeyDown);
       window.addEventListener('resize', syncPopoverAnchor, { passive: true });
       window.addEventListener('orientationchange', syncPopoverAnchor, { passive: true });
       window.addEventListener('studio-dock-metrics', syncPopoverAnchor, { passive: true });
-      window.visualViewport?.addEventListener('resize', syncPopoverAnchor, { passive: true });
+      vv?.addEventListener('resize', syncPopoverAnchor, { passive: true });
       document.addEventListener('pointerdown', handlePointerDown);
       return () => {
         window.removeEventListener('keydown', handleKeyDown);
         window.removeEventListener('resize', syncPopoverAnchor);
         window.removeEventListener('orientationchange', syncPopoverAnchor);
         window.removeEventListener('studio-dock-metrics', syncPopoverAnchor);
-        window.visualViewport?.removeEventListener('resize', syncPopoverAnchor);
+        vv?.removeEventListener('resize', syncPopoverAnchor);
         document.removeEventListener('pointerdown', handlePointerDown);
       };
     }, [isOpen, closeAndRestoreFocus, onClose, syncPopoverAnchor]);

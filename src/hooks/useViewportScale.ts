@@ -209,16 +209,14 @@ const SCENE_LOCKUPS: Record<StudioPageId, SceneLockupConfig> = {
   'apple-watch-1': { width: 620, height: 840, mobileMarginX: 32, mobileMarginY: 128 },
   'apple-watch-3': { width: 1280, height: 670, mobileMarginX: 28, mobileMarginY: 124 },
   'apple-watch-6': { width: 1180, height: 880, mobileMarginX: 28, mobileMarginY: 124 },
-  'live-oak': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
-  'live-stand': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-audio': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-tile': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-tufted': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
-  'live-draped': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-table': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
   'live-grip': { width: 1376, height: 768, mobileMarginX: 16, mobileMarginY: 120, desktopMarginX: 64, desktopMarginY: 148 },
-  'freefall-pixel-11-pro': { width: 920, height: 960, mobileMarginX: 28, mobileMarginY: 140 },
-  'freefall-iphone-18-pro': { width: 920, height: 960, mobileMarginX: 28, mobileMarginY: 140 },
+  'dynamic2-grey': { width: 920, height: 960, mobileMarginX: 28, mobileMarginY: 140 },
+  'dynamic2-orange': { width: 920, height: 960, mobileMarginX: 28, mobileMarginY: 140 },
+  'dynamic2-blue': { width: 920, height: 960, mobileMarginX: 28, mobileMarginY: 140 },
 };
 
 function chunkBalancedRows<T>(items: readonly T[], maxCols: number): T[][] {
@@ -789,17 +787,18 @@ export function useViewportScale(
       resizeObserver.observe(container);
     }
 
+    const vv = window.visualViewport;
     window.addEventListener('resize', measure, { passive: true });
     window.addEventListener('orientationchange', measure, { passive: true });
     window.addEventListener('studio-dock-metrics', measure, { passive: true });
-    window.visualViewport?.addEventListener('resize', measure, { passive: true });
+    vv?.addEventListener('resize', measure, { passive: true });
     return () => {
       cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
       window.removeEventListener('studio-dock-metrics', measure);
-      window.visualViewport?.removeEventListener('resize', measure);
+      vv?.removeEventListener('resize', measure);
     };
   }, [stageContainerRef, freeze]);
 

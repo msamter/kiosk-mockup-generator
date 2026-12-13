@@ -63,21 +63,25 @@ async function readDirectoryEntries(
 
   if (entry.isFile && entry.file) {
     return new Promise((resolve) => {
-      entry.file!(
-        (file) => {
-          if (file.name.startsWith('.') || remaining.count <= 0) {
-            resolve({ files: [], rejectedCount: 0 });
-            return;
-          }
-          if (isSupportedImageFile(file)) {
-            remaining.count -= 1;
-            resolve({ files: [file], rejectedCount: 0 });
-          } else {
-            resolve({ files: [], rejectedCount: 1 });
-          }
-        },
-        () => resolve({ files: [], rejectedCount: 0 })
-      );
+      try {
+        entry.file!(
+          (file) => {
+            if (file.name.startsWith('.') || remaining.count <= 0) {
+              resolve({ files: [], rejectedCount: 0 });
+              return;
+            }
+            if (isSupportedImageFile(file)) {
+              remaining.count -= 1;
+              resolve({ files: [file], rejectedCount: 0 });
+            } else {
+              resolve({ files: [], rejectedCount: 1 });
+            }
+          },
+          () => resolve({ files: [], rejectedCount: 0 })
+        );
+      } catch {
+        resolve({ files: [], rejectedCount: 0 });
+      }
     });
   }
 
@@ -88,10 +92,14 @@ async function readDirectoryEntries(
 
     const readBatch = (): Promise<FileSystemEntryLike[]> =>
       new Promise((resolve) => {
-        reader.readEntries(
-          (entries) => resolve(entries),
-          () => resolve([])
-        );
+        try {
+          reader.readEntries(
+            (entries) => resolve(entries),
+            () => resolve([])
+          );
+        } catch {
+          resolve([]);
+        }
       });
 
     let batch = await readBatch();
@@ -179,74 +187,80 @@ async function downscaleOversizedImage(
   // Progressive 2-pass step-down preserves crisp fine UI text & hairlines when shrinking > 2x
   let source: CanvasImageSource = image;
   let intermediateCanvas: HTMLCanvasElement | null = null;
-  if (maxSide > MAX_MOCKUP_IMAGE_DIMENSION * 2) {
-    const midW = Math.max(targetW, Math.round(naturalW * 0.5));
-    const midH = Math.max(targetH, Math.round(naturalH * 0.5));
-    intermediateCanvas = document.createElement('canvas');
-    intermediateCanvas.width = midW;
-    intermediateCanvas.height = midH;
-    const midCtx = intermediateCanvas.getContext('2d');
-    if (midCtx) {
-      midCtx.imageSmoothingEnabled = true;
-      midCtx.imageSmoothingQuality = 'high';
-      midCtx.drawImage(image, 0, 0, midW, midH);
-      source = intermediateCanvas;
-    } else {
+  let canvas: HTMLCanvasElement | null = null;
+
+  try {
+    if (maxSide > MAX_MOCKUP_IMAGE_DIMENSION * 2) {
+      const midW = Math.max(targetW, Math.round(naturalW * 0.5));
+      const midH = Math.max(targetH, Math.round(naturalH * 0.5));
+      intermediateCanvas = document.createElement('canvas');
+      intermediateCanvas.width = midW;
+      intermediateCanvas.height = midH;
+      const midCtx = intermediateCanvas.getContext('2d');
+      if (midCtx) {
+        midCtx.imageSmoothingEnabled = true;
+        midCtx.imageSmoothingQuality = 'high';
+        midCtx.drawImage(image, 0, 0, midW, midH);
+        source = intermediateCanvas;
+      } else {
+        intermediateCanvas.width = 0;
+        intermediateCanvas.height = 0;
+        intermediateCanvas = null;
+      }
+    }
+
+    canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return null;
+    }
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, targetW, targetH);
+
+    if (intermediateCanvas) {
       intermediateCanvas.width = 0;
       intermediateCanvas.height = 0;
       intermediateCanvas = null;
     }
-  }
 
-  const canvas = document.createElement('canvas');
-  canvas.width = targetW;
-  canvas.height = targetH;
+    const activeCanvas = canvas;
+    const encodeBlob = (type: string, quality?: number): Promise<Blob | null> =>
+      new Promise((resolve) => {
+        if (typeof activeCanvas.toBlob === 'function') {
+          activeCanvas.toBlob((result) => resolve(result), type, quality);
+        } else {
+          resolve(null);
+        }
+      });
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
+    // WebP preserves full alpha transparency for PNG screenshots at ~3-4x faster main-thread encode & much lower RAM
+    let blob = await encodeBlob('image/webp', 0.94);
+    if (!blob && mimeType === 'image/png') {
+      blob = await encodeBlob('image/png');
+    }
+
+    if (!blob) return null;
+
+    return {
+      objectUrl: URL.createObjectURL(blob),
+      width: targetW,
+      height: targetH,
+    };
+  } finally {
     if (intermediateCanvas) {
       intermediateCanvas.width = 0;
       intermediateCanvas.height = 0;
     }
-    canvas.width = 0;
-    canvas.height = 0;
-    return null;
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, 0, 0, targetW, targetH);
-
-  if (intermediateCanvas) {
-    intermediateCanvas.width = 0;
-    intermediateCanvas.height = 0;
-  }
-
-  const encodeBlob = (type: string, quality?: number): Promise<Blob | null> =>
-    new Promise((resolve) => {
-      if (typeof canvas.toBlob === 'function') {
-        canvas.toBlob((result) => resolve(result), type, quality);
-      } else {
-        resolve(null);
-      }
-    });
-
-  // WebP preserves full alpha transparency for PNG screenshots at ~3-4x faster main-thread encode & much lower RAM
-  let blob = await encodeBlob('image/webp', 0.94);
-  if (!blob && mimeType === 'image/png') {
-    blob = await encodeBlob('image/png');
-  }
-
-  canvas.width = 0;
-  canvas.height = 0;
-
-  if (!blob) return null;
-
-  return {
-    objectUrl: URL.createObjectURL(blob),
-    width: targetW,
-    height: targetH,
-  };
 }
 
 const IMAGE_DECODE_TIMEOUT_MS = 10000;
@@ -277,6 +291,7 @@ export async function prepareUploadedAsset(file: File): Promise<UploadedAsset> {
       if (settled) return;
       settled = true;
       cleanup();
+      img.src = '';
       URL.revokeObjectURL(rawObjectUrl);
       reject(new Error(message));
     };

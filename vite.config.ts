@@ -40,6 +40,7 @@ export default defineConfig(() => {
       },
     },
     build: {
+      chunkSizeWarningLimit: 900,
       rollupOptions: {
         output: {
           manualChunks(id) {
@@ -49,6 +50,9 @@ export default defineConfig(() => {
               id.includes('node_modules/scheduler/')
             ) {
               return 'react-vendor';
+            }
+            if (id.includes('node_modules/three/')) {
+              return 'three-vendor';
             }
             return undefined;
           },

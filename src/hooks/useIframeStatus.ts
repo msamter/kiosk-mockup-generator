@@ -44,11 +44,14 @@ export function useIframeStatus(
     setIframeLoading(true);
     setIframeBlocked(false);
 
+    const safeTimeoutMs =
+      Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_IFRAME_LOAD_TIMEOUT_MS;
+
     loadTimeoutRef.current = window.setTimeout(() => {
       loadTimeoutRef.current = null;
       setIframeLoading(false);
       setIframeBlocked(true);
-    }, timeoutMs);
+    }, safeTimeoutMs);
 
     return clearPendingTimeout;
   }, [effectiveIframeSrc, reloadNonce, localReload, timeoutMs, clearPendingTimeout]);

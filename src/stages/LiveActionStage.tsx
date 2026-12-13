@@ -9,17 +9,15 @@ import {
   X,
 } from 'lucide-react';
 import liveActionAudioImg from '../assets/images/live_action_audio_1795797945911.webp';
-import liveActionDrapedImg from '../assets/images/live_action_draped_1795796833718.webp';
 import liveActionGripImg from '../assets/images/live_action_grip_1795797903508.webp';
-import liveActionOakImg from '../assets/images/live_action_oak_1795797904294.webp';
-import liveActionStandImg from '../assets/images/live_action_stand_1795797939761.webp';
 import liveActionTableImg from '../assets/images/live_action_table_v2_1795797944720.webp';
 import liveActionTileImg from '../assets/images/live_action_tile_1795797941029.webp';
 import liveActionTuftedImg from '../assets/images/live_action_tufted_1795797945142.webp';
 import { useFrameDropZone } from '../hooks/useFrameDropZone';
 import { useIframeStatus } from '../hooks/useIframeStatus';
 import { FrameOverride } from '../types/assets';
-import { BezelFinishId, LiveActionSceneId } from '../types/studio';
+import { BezelFinishId, LIVE_ACTION_SCENES, LiveActionSceneId } from '../types/studio';
+import { computePerspectiveMatrix3d, QuadCorners } from '../utils/perspectiveHomography';
 import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 
 const LIVE_ACTION_CANVAS_WIDTH = 1376;
@@ -27,9 +25,6 @@ const LIVE_ACTION_CANVAS_HEIGHT = 768;
 
 const EMBEDDED_SCREEN_WIDTH = 390;
 const EMBEDDED_SCREEN_HEIGHT = 844;
-
-type Point2D = readonly [number, number];
-type QuadCorners = readonly [Point2D, Point2D, Point2D, Point2D];
 
 interface EmbeddedScreenPlacement {
   readonly frame: number;
@@ -57,46 +52,6 @@ interface LiveActionSceneConfig {
 }
 
 const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
-  'live-oak': {
-    imageUrl: liveActionOakImg,
-    alt: 'Monochrome sunlit oak desk corner with a smartphone and soft-focus ceramic planter',
-    fallbackGradient: 'linear-gradient(145deg, #c2c4c7 0%, #94969a 100%)',
-    imageFilter: 'grayscale(1) contrast(1.08) brightness(0.96)',
-    embeddedScreens: [
-      {
-        frame: 1,
-        corners: [
-          [876.2, 278.4],
-          [1000.0, 354.5],
-          [710.4, 518.2],
-          [574.6, 431.9],
-        ],
-        borderRadiusPx: 50,
-        glassGlareGradient:
-          'linear-gradient(124deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.04) 38%, transparent 62%)',
-      },
-    ],
-  },
-  'live-stand': {
-    imageUrl: liveActionStandImg,
-    alt: 'Monochrome sunlit studio desk with a travertine marble stand holding a silver smartphone',
-    fallbackGradient: 'linear-gradient(145deg, #d6d7da 0%, #aeb0b4 100%)',
-    imageFilter: 'grayscale(1) contrast(1.06) brightness(0.98)',
-    embeddedScreens: [
-      {
-        frame: 1,
-        corners: [
-          [579.3, 155.3],
-          [747.8, 141.5],
-          [813.4, 557.6],
-          [645.8, 587.7],
-        ],
-        borderRadiusPx: 46,
-        glassGlareGradient:
-          'linear-gradient(116deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 36%, transparent 60%)',
-      },
-    ],
-  },
   'live-audio': {
     imageUrl: liveActionAudioImg,
     alt: 'Monochrome overhead flat-lay of dark wood with matte white wireless earbuds',
@@ -148,23 +103,6 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
       },
     ],
   },
-  'live-draped': {
-    imageUrl: liveActionDrapedImg,
-    alt: 'Monochrome sculptural matte charcoal-slate draped linen-silk ripples',
-    fallbackGradient: 'linear-gradient(145deg, #565a5e 0%, #2d3034 100%)',
-    imageFilter: 'grayscale(1) brightness(0.76) contrast(0.96) sepia(0.09) hue-rotate(184deg) saturate(1.25)',
-    composedPhones: [
-      {
-        frame: 1,
-        leftPct: 49.5,
-        topPct: 50,
-        scale: 0.65,
-        rotateDeg: -16,
-        shadowFilter:
-          'drop-shadow(18px 26px 34px rgba(10, 12, 16, 0.48)) drop-shadow(4px 8px 14px rgba(10, 12, 16, 0.30))',
-      },
-    ],
-  },
   'live-table': {
     imageUrl: liveActionTableImg,
     alt: 'Architectural high-angle view of a smartphone resting on a matte charcoal-slate side table',
@@ -204,77 +142,6 @@ const LIVE_ACTION_CONFIGS: Record<LiveActionSceneId, LiveActionSceneConfig> = {
     ],
   },
 };
-
-/**
- * Solves an exact 2D planar perspective homography mapping
- * (0,0)->TL, (w,0)->TR, (w,h)->BR, (0,h)->BL into a CSS column-major matrix3d string.
- */
-function computePerspectiveMatrix3d(
-  srcWidth: number,
-  srcHeight: number,
-  corners: QuadCorners
-): string {
-  const src: readonly Point2D[] = [
-    [0, 0],
-    [srcWidth, 0],
-    [srcWidth, srcHeight],
-    [0, srcHeight],
-  ];
-
-  const matrix: number[][] = [];
-  const rhs: number[] = [];
-
-  for (let i = 0; i < 4; i += 1) {
-    const [sx, sy] = src[i];
-    const [dx, dy] = corners[i];
-    matrix.push([sx, sy, 1, 0, 0, 0, -dx * sx, -dx * sy]);
-    rhs.push(dx);
-    matrix.push([0, 0, 0, sx, sy, 1, -dy * sx, -dy * sy]);
-    rhs.push(dy);
-  }
-
-  // Gaussian elimination with partial pivoting
-  const n = 8;
-  for (let col = 0; col < n; col += 1) {
-    let pivotRow = col;
-    let maxAbs = Math.abs(matrix[col][col]);
-    for (let row = col + 1; row < n; row += 1) {
-      const absVal = Math.abs(matrix[row][col]);
-      if (absVal > maxAbs) {
-        maxAbs = absVal;
-        pivotRow = row;
-      }
-    }
-    if (pivotRow !== col) {
-      [matrix[col], matrix[pivotRow]] = [matrix[pivotRow], matrix[col]];
-      [rhs[col], rhs[pivotRow]] = [rhs[pivotRow], rhs[col]];
-    }
-
-    const pivot = matrix[col][col];
-    if (Math.abs(pivot) < 1e-12) {
-      return 'none';
-    }
-
-    for (let c = col; c < n; c += 1) {
-      matrix[col][c] /= pivot;
-    }
-    rhs[col] /= pivot;
-
-    for (let row = 0; row < n; row += 1) {
-      if (row === col) continue;
-      const factor = matrix[row][col];
-      if (factor === 0) continue;
-      for (let c = col; c < n; c += 1) {
-        matrix[row][c] -= factor * matrix[col][c];
-      }
-      rhs[row] -= factor * rhs[col];
-    }
-  }
-
-  const [h0, h1, h2, h3, h4, h5, h6, h7] = rhs;
-  const f = (v: number) => (Math.abs(v) < 1e-10 ? '0' : v.toFixed(8));
-  return `matrix3d(${f(h0)},${f(h3)},0,${f(h6)},${f(h1)},${f(h4)},0,${f(h7)},0,0,1,0,${f(h2)},${f(h5)},0,1)`;
-}
 
 interface EmbeddedPhotoScreenProps {
   placement: EmbeddedScreenPlacement;
@@ -575,16 +442,7 @@ interface LiveActionStageProps {
   onOpenAssetTray: () => void;
 }
 
-const LIVE_ACTION_ORDER: readonly LiveActionSceneId[] = [
-  'live-grip',
-  'live-table',
-  'live-tile',
-  'live-tufted',
-  'live-draped',
-  'live-audio',
-  'live-stand',
-  'live-oak',
-];
+const LIVE_ACTION_ORDER: readonly LiveActionSceneId[] = LIVE_ACTION_SCENES;
 
 const prefetchedPlateUrls = new Set<string>();
 
@@ -626,7 +484,9 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
         .filter((url) => !prefetchedPlateUrls.has(url));
       if (urlsToPrefetch.length === 0) return;
 
+      let cancelled = false;
       const prefetch = () => {
+        if (cancelled) return;
         for (const url of urlsToPrefetch) {
           prefetchedPlateUrls.add(url);
           const img = new Image();
@@ -641,10 +501,16 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
       };
       if (typeof win.requestIdleCallback === 'function') {
         const idleId = win.requestIdleCallback(prefetch, { timeout: 1200 });
-        return () => win.cancelIdleCallback?.(idleId);
+        return () => {
+          cancelled = true;
+          win.cancelIdleCallback?.(idleId);
+        };
       }
       const timerId = window.setTimeout(prefetch, 250);
-      return () => window.clearTimeout(timerId);
+      return () => {
+        cancelled = true;
+        window.clearTimeout(timerId);
+      };
     }, [scene]);
 
     return (
