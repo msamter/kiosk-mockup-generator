@@ -4,9 +4,10 @@ Interactive multi-device mockup studio for showcasing live web apps and custom s
 
 ## Key Features
 
-- **9 Themes & 57 Scenes:** Switch between **Grid**, **Angles**, **Stack**, **Wave**, **Dynamic** (3D extruded angles), **Terminal** (Desktop, MacBook, Ultrawide, Browser), **Scribe** (11", Mini, Pro 13", Ultra 14.6", Pair), **Hourglass** (Pixel Watch & Apple Watch), and **Live Action** (photorealistic scenes with perspective-warped screens).
+- **10 Themes & 66 Scenes:** Switch between **Grid** (1–20), **Angles** (9 editorial layouts), **Waves** (2–20 wave layouts), **Stacks** (6 overlapping layouts), **Freefall** (8 3D studio angles), **Terminal** (Desktop, MacBook, Ultrawide, Browser), **Scribe** (6 tablet mockups), **Hourglass** (Pixel Watch & Apple Watch), **Live Action** (8 photorealistic scenes with perspective-warped screens), and **Dynamic** (interactive 3D Pixel 11 Pro & iPhone 18 Pro with live X/Y/Z rotation).
 - **Live URL & Screenshot Uploads:** Preview any `http://`/`https://` web app inside sandboxed device frames or drag-and-drop up to 32 PNG/JPG/WebP/GIF screenshots (with cover/contain toggle and auto-fill).
-- **Studio Backdrops & Bezel Finishes:** Strictly neutral achromatic radial studio gradients (**Black**, **Charcoal**, **Mid Grey**, **Silver**), transparent PNG backdrop mode, frameless toggle, and synchronized **Black**, **Grey**, and **Silver** hardware finishes.
+- **Studio Backdrops, Bezels & Corner Text:** Strictly neutral achromatic radial studio gradients (**Black**, **Charcoal**, **Mid Grey**, **Silver**, **Off White**), transparent PNG backdrop mode, frameless toggle, synchronized **Black**, **Grey**, and **Silver** hardware finishes, and customizable top-left corner text overlays.
+- **Responsive Compact Dock:** Full floating pill toolbar on desktop (`> 1024px`) that condenses to touch-friendly icon triggers and centered popovers on mobile and tablet viewports (`≤ 1024px`).
 - **Clean 16:9 PNG Capture:** Top-right capture action hides all floating chrome and cursor to export clean 16:9 PNGs (including chroma-key transparent exports).
 - **Keyboard Shortcuts:** Press `M` to toggle the floating control dock and `1`–`9` to jump between scenes in the active theme.
 

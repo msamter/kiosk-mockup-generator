@@ -116,7 +116,9 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
         const target = event.target as Node | null;
         if (!target) return;
         if (panelRef.current && !panelRef.current.contains(target)) {
-          const trigger = (target as Element).closest?.('[data-asset-tray-trigger="true"]');
+          const trigger = (target as Element).closest?.(
+            '[data-asset-tray-trigger="true"], [data-freefall-toggle-trigger="true"]'
+          );
           if (!trigger) {
             onClose();
           }

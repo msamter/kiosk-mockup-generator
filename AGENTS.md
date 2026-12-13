@@ -49,8 +49,8 @@ Kiosk uses a **strictly achromatic neutral studio palette** (`R === G === B` for
 
 - **Document Canvas:** `#0b0b0b` (`html`/`body`, `<meta name="theme-color" content="#0b0b0b">`).
 - **Studio Backdrops (`getStudioBackgroundStyle` in `src/types/studio.ts`):**
-  - Interpolates radially from Dark Black (`tone: 0`, `rgb(24)` → `rgb(14)` → `rgb(7)`) to Light Grey (`tone: 100`, `rgb(240)` → `rgb(226)` → `rgb(212)`).
-  - Presets: **Black** (`tone: 0`, `#111113`), **Charcoal** (`tone: 24`, `#424246`), **Mid Grey** (`tone: 60`, `#949498`), **Silver** (`tone: 88`, `#C9CACF`).
+  - Interpolates radially from Dark Black (`tone: 0`, `rgb(24)` → `rgb(14)` → `rgb(7)`) through Silver (`tone: 88`) to crisp achromatic Off White (`tone: 100`, `rgb(253)` → `rgb(249)` → `rgb(244)`).
+  - Presets: **Black** (`tone: 0`, `#111113`), **Charcoal** (`tone: 24`, `#424246`), **Mid Grey** (`tone: 60`, `#949498`), **Silver** (`tone: 88`, `#C9CACF`), **Off White** (`tone: 100`, `#F7F7F8`).
   - **Transparent PNG mode:** `.studio-checkerboard` (`#efefef` / `#dfdfdf`, `20px` grid) in normal view; switches to chroma-key magenta `#ff00ff` only while `isCapturing === true`.
 - **Light vs. Dark Chrome Polarity:**
   - `isLightSurface = isTransparentBackdrop ? true : tone >= 52`.
@@ -82,9 +82,10 @@ Kiosk uses a **strictly achromatic neutral studio palette** (`R === G === B` for
 
 - **Minimum tap target:** `44×44px` (`min-w-[44px] min-h-[44px]`) on all interactive controls. For visually smaller pills or swatches, expand the hit box with `before:content-[''] before:absolute before:-inset-*`.
 - **Focus visibility:** Apply `.studio-focus-ring` (`2px solid #3b82f6`, `outline-offset: 2px`) to every focusable element. Never suppress `:focus-visible` without providing an equivalent high-contrast focus indicator.
-- **Popovers & menus (`UrlPopover`, `AssetTray`, `ThemeDropdown`):**
+- **Popovers & menus (`UrlPopover`, `CornerTextPopover`, `MobileControlPopover`, `AssetTray`, `ThemeDropdown`, `FreefallControls`):**
+  - Keep compact-dock breakpoint aligned at `<= 1024px` (`COMPACT_DOCK_BREAKPOINT_QUERY = '(max-width: 1024px)'` paired with Tailwind `min-[1025px]:` desktop layout/positioning classes and `src/styles/index.css` `@media (min-width: 1025px)`).
   - Set `aria-expanded` and `aria-controls` on triggers, and `role="dialog"` or `role="menu"` with an accessible label on panels.
-  - Close on `Escape` and restore focus to the trigger (`data-*-trigger="true"`). Close on outside `pointerdown`.
+  - Close on `Escape` and restore focus to the trigger (`data-*-trigger="true"`). Close on outside `pointerdown`, ignoring dock sibling triggers that manage mutual exclusion.
 - **Tooltips:** Use `.studio-action-tooltip` (shown on `:focus-visible` and `@media (hover: hover) and (pointer: fine)` only) so tooltips never stick open on touch devices.
 - **Live announcements:** Route state feedback through `StudioToastHost` (`toastRef.current.show(...)` for visible toasts; `toastRef.current.announce(...)` for screen-reader-only polite status updates). Keep its `role="status"` / `role="alert"` live regions permanently mounted.
 - **Keyboard shortcuts (`useStudioShortcuts.ts`):** `M` toggles the dock; `1`–`9` select scenes in the active theme. Always ignore shortcuts when `isCapturing` is true, modifier keys are held, or focus is inside an editable input/textarea/select/contenteditable element.
@@ -94,7 +95,7 @@ Kiosk uses a **strictly achromatic neutral studio palette** (`R === G === B` for
 
 When `isCapturing === true` (`src/utils/captureStage.ts`):
 
-- Hide all floating UI (`StudioControls`, `ScreenshotButton`, `AssetTray`, `StudioToastHost` visual toast), cursor (`.studio-hide-cursor`), frame selection rings, empty-frame drop buttons, image hover action buttons, iframe loading/blocked overlays, and drag-over indicators.
+- Hide all floating UI (`StudioControls`, `FreefallControls`, `ScreenshotButton`, `AssetTray`, `StudioToastHost` visual toast), cursor (`.studio-hide-cursor`), frame selection rings, empty-frame drop buttons, image hover action buttons, iframe loading/blocked overlays, and drag-over indicators.
 - Suppress outer device drop shadows when `isTransparentBackdrop && isCapturing` so the exterior `#ff00ff` flood-fill chroma key produces crisp transparent PNG edges.
 
 ---

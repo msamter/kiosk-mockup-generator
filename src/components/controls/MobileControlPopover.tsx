@@ -146,7 +146,9 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
         const target = event.target as Node | null;
         if (!target) return;
         if (panelRef.current && !panelRef.current.contains(target)) {
-          const trigger = (target as Element).closest?.('[data-mobile-panel-trigger]');
+          const trigger = (target as Element).closest?.(
+            '[data-mobile-panel-trigger], [data-freefall-toggle-trigger="true"]'
+          );
           if (!trigger) {
             onClose();
           }

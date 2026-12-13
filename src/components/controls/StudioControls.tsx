@@ -43,7 +43,7 @@ import { StudioRangeSlider } from './StudioRangeSlider';
 import { ThemeDropdown } from './ThemeDropdown';
 import { UrlPopover } from './UrlPopover';
 
-const COMPACT_DOCK_BREAKPOINT_QUERY = '(max-width: 1023.98px)';
+const COMPACT_DOCK_BREAKPOINT_QUERY = '(max-width: 1024px)';
 
 function useIsCompactDockViewport(): boolean {
   const [isCompact, setIsCompact] = useState<boolean>(() => {
@@ -69,10 +69,18 @@ function useIsCompactDockViewport(): boolean {
   return isCompact;
 }
 
+interface StageScaleState {
+  scalePercent: number;
+  handleChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  handlePointerDown: () => void;
+  resetScale: () => void;
+}
+
 function useStageScale(
   stageScaleTargetRef: React.RefObject<HTMLDivElement | null>,
-  scaleResetNonce: number
-) {
+  scaleResetNonce: number,
+  isInactive = false
+): StageScaleState {
   const [scalePercent, setScalePercent] = useState<number>(() => {
     const target = stageScaleTargetRef.current;
     if (target) {
@@ -144,6 +152,15 @@ function useStageScale(
       }
     };
   }, [stageScaleTargetRef, syncNativeScaleFlag]);
+
+  useEffect(() => {
+    if (!isInactive) return;
+    cleanupPointerRef.current?.();
+    cleanupPointerRef.current = null;
+    if (stageScaleTargetRef.current) {
+      delete stageScaleTargetRef.current.dataset.scaling;
+    }
+  }, [isInactive, stageScaleTargetRef]);
 
   const resetScale = useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -220,15 +237,21 @@ function useStageScale(
   };
 }
 
-interface StageScaleControlProps {
-  scalePercent: number;
+interface DesktopStageScaleControlProps {
+  stageScaleTargetRef: React.RefObject<HTMLDivElement | null>;
+  scaleResetNonce: number;
+  isInactive: boolean;
   isLightSurface: boolean;
-  onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  onPointerDown: () => void;
 }
 
-const StageScaleControl: React.FC<StageScaleControlProps> = React.memo(
-  ({ scalePercent, isLightSurface, onChange, onPointerDown }) => {
+const DesktopStageScaleControl: React.FC<DesktopStageScaleControlProps> = React.memo(
+  ({ stageScaleTargetRef, scaleResetNonce, isInactive, isLightSurface }) => {
+    const { scalePercent, handleChange, handlePointerDown } = useStageScale(
+      stageScaleTargetRef,
+      scaleResetNonce,
+      isInactive
+    );
+
     return (
       <div className="flex items-center gap-2 pl-2.5 pr-2 shrink-0">
         <span
@@ -247,8 +270,8 @@ const StageScaleControl: React.FC<StageScaleControlProps> = React.memo(
           widthClassName="w-[88px]"
           ariaLabel="Stage zoom scale"
           ariaValueText={`${scalePercent}%`}
-          onChange={onChange}
-          onPointerDown={onPointerDown}
+          onChange={handleChange}
+          onPointerDown={handlePointerDown}
         />
         <span
           aria-hidden="true"
@@ -263,7 +286,24 @@ const StageScaleControl: React.FC<StageScaleControlProps> = React.memo(
   }
 );
 
-StageScaleControl.displayName = 'StageScaleControl';
+DesktopStageScaleControl.displayName = 'DesktopStageScaleControl';
+
+interface CompactDockScaleProviderProps {
+  stageScaleTargetRef: React.RefObject<HTMLDivElement | null>;
+  scaleResetNonce: number;
+  isInactive: boolean;
+  children: (scale: StageScaleState) => React.ReactNode;
+}
+
+const CompactDockScaleProvider: React.FC<CompactDockScaleProviderProps> = ({
+  stageScaleTargetRef,
+  scaleResetNonce,
+  isInactive,
+  children,
+}) => {
+  const scale = useStageScale(stageScaleTargetRef, scaleResetNonce, isInactive);
+  return <>{children(scale)}</>;
+};
 
 interface StudioControlsProps {
   activeTheme: StudioThemeId;
@@ -366,12 +406,6 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
     onToggleMinimized,
   }) => {
     const isCompactDockViewport = useIsCompactDockViewport();
-    const {
-      scalePercent,
-      handleChange: handleScaleChange,
-      handlePointerDown: handleScalePointerDown,
-      resetScale: handleResetScale,
-    } = useStageScale(stageScaleTargetRef, scaleResetNonce);
 
     useEffect(() => {
       if (!isCompactDockViewport && activeMobilePanel !== null) {
@@ -413,9 +447,13 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
             const shellBottomGap = shellComputed ? parseFloat(shellComputed.bottom) || 0 : 20;
             const shellBottomPad = shellComputed ? parseFloat(shellComputed.paddingBottom) || 0 : 12;
             const layoutTopOffset = Math.round(height + shellBottomGap + shellBottomPad);
-            const visualTopOffset = Math.round(visibleBottom - rect.top);
+            const visualTopOffset = Math.round(layoutHeight - rect.top);
             const topOffsetFromBottom = Math.max(height, layoutTopOffset, visualTopOffset);
-            const effectiveTop = Math.min(rect.top, visibleBottom - topOffsetFromBottom);
+            const effectiveTop = Math.min(
+              rect.top,
+              layoutHeight - topOffsetFromBottom,
+              visibleBottom - height - shellBottomGap
+            );
             const availableAbove = Math.max(150, Math.round(effectiveTop - (vvTop + 72)));
 
             let metricsChanged = false;
@@ -540,7 +578,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
         <div
           ref={dockShellRef}
           data-studio-dock-shell="true"
-          className="studio-dock-shell fixed inset-x-0 bottom-5 sm:bottom-6 z-40 pb-[env(safe-area-inset-bottom)]"
+          className="studio-dock-shell fixed inset-x-0 bottom-5 sm:bottom-6 z-40"
         >
           <button
             ref={setDockElement}
@@ -632,65 +670,76 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
         'relative hidden sm:inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full m3-spring transition-[background-color,color,transform,box-shadow] duration-200 shrink-0 active:scale-[0.93] studio-focus-ring';
 
       return (
-        <div
-          ref={dockShellRef}
-          data-studio-dock-shell="true"
-          className="studio-dock-shell fixed inset-x-0 bottom-5 sm:bottom-6 z-40 pb-[env(safe-area-inset-bottom)]"
+        <CompactDockScaleProvider
+          stageScaleTargetRef={stageScaleTargetRef}
+          scaleResetNonce={scaleResetNonce}
+          isInactive={isCapturing || isMinimized}
         >
-          <nav
-            ref={setDockElement}
-            aria-label="Kiosk controls"
-            className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border backdrop-blur-2xl p-1 sm:p-1.5 ${dockSurface}`}
-          >
-            <CornerTextPopover
-              isOpen={cornerTextPopoverOpen}
-              text={cornerText}
-              size={cornerTextSize}
-              tone={cornerTextTone}
-              isLightSurface={isLightSurface}
-              onChangeText={onChangeCornerText}
-              onChangeSize={onChangeCornerTextSize}
-              onChangeTone={onChangeCornerTextTone}
-              onClearText={onClearCornerText}
-              onClose={onCloseCornerTextPopover}
-            />
-            <UrlPopover
-              isOpen={urlPopoverOpen}
-              activeUrl={customUrl}
-              isLightSurface={isLightSurface}
-              onApplyUrl={onApplyCustomUrl}
-              onClearUrl={onClearCustomUrl}
-              onClose={onCloseUrlPopover}
-            />
-            <MobileControlPopover
-              activePanel={activeMobilePanel}
-              activeTheme={activeTheme}
-              activeScene={activeScene}
-              backgroundTone={backgroundTone}
-              isTransparentBackdrop={isTransparentBackdrop}
-              showBezel={showBezel}
-              bezelFinish={bezelFinish}
-              scalePercent={scalePercent}
-              assetCount={assetCount}
-              cornerText={cornerText}
-              isLightSurface={isLightSurface}
-              onSelectScene={onSelectScene}
-              onToggleTransparentBackdrop={onToggleTransparentBackdrop}
-              onSelectBackgroundTone={onSelectBackgroundTone}
-              onToggleBezel={onToggleBezel}
-              onSelectBezelFinish={onSelectBezelFinish}
-              onScaleChange={handleScaleChange}
-              onScalePointerDown={handleScalePointerDown}
-              onResetScale={handleResetScale}
-              onOpenScalePanel={handleOpenScalePanel}
-              onToggleCornerTextPopover={onToggleCornerTextPopover}
-              onToggleAssetTray={onToggleAssetTray}
-              onResetFrames={onResetFrames}
-              onReloadFrames={onReloadFrames}
-              onClose={onCloseMobilePanel}
-            />
+          {({
+            scalePercent,
+            handleChange: handleScaleChange,
+            handlePointerDown: handleScalePointerDown,
+            resetScale: handleResetScale,
+          }) => (
+            <div
+              ref={dockShellRef}
+              data-studio-dock-shell="true"
+              className="studio-dock-shell fixed inset-x-0 bottom-5 sm:bottom-6 z-40"
+            >
+              <nav
+                ref={setDockElement}
+                aria-label="Kiosk controls"
+                className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border backdrop-blur-2xl p-1 sm:p-1.5 ${dockSurface}`}
+              >
+                <CornerTextPopover
+                  isOpen={cornerTextPopoverOpen}
+                  text={cornerText}
+                  size={cornerTextSize}
+                  tone={cornerTextTone}
+                  isLightSurface={isLightSurface}
+                  onChangeText={onChangeCornerText}
+                  onChangeSize={onChangeCornerTextSize}
+                  onChangeTone={onChangeCornerTextTone}
+                  onClearText={onClearCornerText}
+                  onClose={onCloseCornerTextPopover}
+                />
+                <UrlPopover
+                  isOpen={urlPopoverOpen}
+                  activeUrl={customUrl}
+                  isLightSurface={isLightSurface}
+                  onApplyUrl={onApplyCustomUrl}
+                  onClearUrl={onClearCustomUrl}
+                  onClose={onCloseUrlPopover}
+                />
+                <MobileControlPopover
+                  activePanel={activeMobilePanel}
+                  activeTheme={activeTheme}
+                  activeScene={activeScene}
+                  backgroundTone={backgroundTone}
+                  isTransparentBackdrop={isTransparentBackdrop}
+                  showBezel={showBezel}
+                  bezelFinish={bezelFinish}
+                  scalePercent={scalePercent}
+                  assetCount={assetCount}
+                  cornerText={cornerText}
+                  isLightSurface={isLightSurface}
+                  onSelectScene={onSelectScene}
+                  onToggleTransparentBackdrop={onToggleTransparentBackdrop}
+                  onSelectBackgroundTone={onSelectBackgroundTone}
+                  onToggleBezel={onToggleBezel}
+                  onSelectBezelFinish={onSelectBezelFinish}
+                  onScaleChange={handleScaleChange}
+                  onScalePointerDown={handleScalePointerDown}
+                  onResetScale={handleResetScale}
+                  onOpenScalePanel={handleOpenScalePanel}
+                  onToggleCornerTextPopover={onToggleCornerTextPopover}
+                  onToggleAssetTray={onToggleAssetTray}
+                  onResetFrames={onResetFrames}
+                  onReloadFrames={onReloadFrames}
+                  onClose={onCloseMobilePanel}
+                />
 
-            <div className="flex flex-nowrap items-center gap-0.5 sm:gap-1 max-w-full overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x rounded-full">
+                <div className="flex flex-nowrap items-center gap-0.5 sm:gap-1 max-w-full overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x rounded-full">
               {/* 1. Styles icon button */}
               <ThemeDropdown
                 activeTheme={activeTheme}
@@ -934,6 +983,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
             </div>
           </nav>
         </div>
+          )}
+        </CompactDockScaleProvider>
       );
     }
 
@@ -941,7 +992,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       <div
         ref={dockShellRef}
         data-studio-dock-shell="true"
-        className="studio-dock-shell fixed inset-x-0 bottom-5 sm:bottom-6 z-40 pb-[env(safe-area-inset-bottom)]"
+        className="studio-dock-shell fixed inset-x-0 bottom-5 sm:bottom-6 z-40"
       >
         <nav
           ref={setDockElement}
@@ -1230,11 +1281,11 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
 
               {/* 4. Material 3 Expressive Scale Slider */}
               <div className={`flex flex-nowrap items-center min-h-[44px] h-11 px-1 rounded-full shrink-0 ${tonalGroupSurface}`}>
-                <StageScaleControl
-                  scalePercent={scalePercent}
+                <DesktopStageScaleControl
+                  stageScaleTargetRef={stageScaleTargetRef}
+                  scaleResetNonce={scaleResetNonce}
+                  isInactive={isCapturing || isMinimized}
                   isLightSurface={isLightSurface}
-                  onChange={handleScaleChange}
-                  onPointerDown={handleScalePointerDown}
                 />
               </div>
             </div>

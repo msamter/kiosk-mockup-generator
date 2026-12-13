@@ -150,6 +150,10 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
       if (!isOpen) {
         setIsScrolling(false);
         setIsDraggingThumb(false);
+        if (scrollIdleTimerRef.current !== null) {
+          window.clearTimeout(scrollIdleTimerRef.current);
+          scrollIdleTimerRef.current = null;
+        }
         dragCleanupRef.current?.();
         dragCleanupRef.current = null;
         return;
@@ -187,7 +191,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
 
         const total = STUDIO_THEMES.length;
         const currentIndex = itemRefs.current.findIndex((el) => el === document.activeElement);
-        const isTwoCol = window.innerWidth < 1024;
+        const isTwoCol = window.innerWidth <= 1024;
 
         if (event.key === 'Home') {
           event.preventDefault();
@@ -224,7 +228,10 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
         if (!target) return;
         const insideTrigger = containerRef.current?.contains(target) ?? false;
         const insideMenu = menuRef.current?.contains(target) ?? false;
-        if (!insideTrigger && !insideMenu) {
+        const isFreefallTrigger = Boolean(
+          (target as Element).closest?.('[data-freefall-toggle-trigger="true"]')
+        );
+        if (!insideTrigger && !insideMenu && !isFreefallTrigger) {
           onClose();
         }
       };
@@ -381,14 +388,14 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
             '--styles-menu-left': `${desktopLeftPx}px`,
           } as React.CSSProperties
         }
-        className={`m3-menu-enter origin-bottom lg:origin-bottom-left fixed z-[55] inset-x-0 mx-auto lg:inset-x-auto lg:mx-0 lg:left-[var(--styles-menu-left)] w-[min(94vw,440px)] lg:w-[244px] overflow-hidden rounded-[24px] border backdrop-blur-2xl ${menuSurface}`}
+        className={`m3-menu-enter origin-bottom min-[1025px]:origin-bottom-left fixed z-[55] inset-x-0 mx-auto min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:left-[var(--styles-menu-left)] w-[min(94vw,440px)] min-[1025px]:w-[244px] overflow-hidden rounded-[24px] border backdrop-blur-2xl ${menuSurface}`}
       >
         <div
           ref={scrollContainerRef}
           onScroll={handleMenuScroll}
-          className={`max-h-[min(55dvh,var(--studio-dock-available-above,320px),320px)] lg:max-h-[min(72dvh,var(--studio-dock-available-above,540px),540px)] overflow-y-auto overscroll-contain no-scrollbar p-2 ${
+          className={`max-h-[min(55dvh,var(--studio-dock-available-above,320px),320px)] min-[1025px]:max-h-[min(72dvh,var(--studio-dock-available-above,540px),540px)] overflow-y-auto overscroll-contain no-scrollbar p-2 ${
             scrollThumb.visible ? 'pr-4.5' : ''
-          } grid grid-cols-2 gap-1.5 lg:flex lg:flex-col lg:gap-1`}
+          } grid grid-cols-2 gap-1.5 min-[1025px]:flex min-[1025px]:flex-col min-[1025px]:gap-1`}
         >
           {STUDIO_THEMES.map((theme, idx) => {
             const isSelected = activeTheme === theme.id;

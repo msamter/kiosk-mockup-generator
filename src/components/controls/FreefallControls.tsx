@@ -48,17 +48,68 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
   }) => {
     const pointerCleanupRef = useRef<(() => void) | null>(null);
     const restoreFocusRafRef = useRef<number | null>(null);
+    const sliderRafRef = useRef<number | null>(null);
+    const pendingAxisRef = useRef<Partial<FreefallRotation> | null>(null);
+
+    const flushPendingAxes = useCallback(() => {
+      if (sliderRafRef.current !== null) {
+        cancelAnimationFrame(sliderRafRef.current);
+        sliderRafRef.current = null;
+      }
+      const pending = pendingAxisRef.current;
+      if (!pending) return;
+      pendingAxisRef.current = null;
+      onChangeRotation((prev) => {
+        const nextX = pending.x ?? prev.x;
+        const nextY = pending.y ?? prev.y;
+        const nextZ = pending.z ?? prev.z;
+        if (prev.x === nextX && prev.y === nextY && prev.z === nextZ) {
+          return prev;
+        }
+        return { x: nextX, y: nextY, z: nextZ };
+      });
+    }, [onChangeRotation]);
+
+    const scheduleAxisUpdate = useCallback(
+      (axis: 'x' | 'y' | 'z', nextVal: number) => {
+        pendingAxisRef.current = { ...(pendingAxisRef.current ?? {}), [axis]: nextVal };
+        if (sliderRafRef.current === null) {
+          sliderRafRef.current = requestAnimationFrame(() => {
+            sliderRafRef.current = null;
+            flushPendingAxes();
+          });
+        }
+      },
+      [flushPendingAxes]
+    );
 
     useEffect(() => {
       return () => {
         pointerCleanupRef.current?.();
         pointerCleanupRef.current = null;
+        if (sliderRafRef.current !== null) {
+          cancelAnimationFrame(sliderRafRef.current);
+          sliderRafRef.current = null;
+        }
+        pendingAxisRef.current = null;
         if (restoreFocusRafRef.current !== null) {
           cancelAnimationFrame(restoreFocusRafRef.current);
           restoreFocusRafRef.current = null;
         }
       };
     }, []);
+
+    useEffect(() => {
+      if (!isOpen) {
+        pointerCleanupRef.current?.();
+        pointerCleanupRef.current = null;
+        if (sliderRafRef.current !== null) {
+          cancelAnimationFrame(sliderRafRef.current);
+          sliderRafRef.current = null;
+        }
+        pendingAxisRef.current = null;
+      }
+    }, [isOpen]);
 
     const closeAndRestoreFocus = useCallback(() => {
       onClose();
@@ -100,6 +151,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
       const finish = () => {
         if (!active) return;
         active = false;
+        flushPendingAxes();
         onInteractingChange(false);
         window.removeEventListener('pointerup', finish);
         window.removeEventListener('pointercancel', finish);
@@ -111,17 +163,16 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
       window.addEventListener('pointercancel', finish, { once: true });
       window.addEventListener('blur', finish, { once: true });
       pointerCleanupRef.current = finish;
-    }, [onInteractingChange]);
+    }, [flushPendingAxes, onInteractingChange]);
 
     const handleChangeX = useCallback(
       (event: React.ChangeEvent<HTMLInputElement>) => {
         const parsed = Number(event.target.value);
         if (!Number.isFinite(parsed)) return;
         const clamped = Math.max(-180, Math.min(180, Math.round(parsed)));
-        const nextVal = clamped === 0 ? 0 : clamped;
-        onChangeRotation((prev) => (prev.x === nextVal ? prev : { ...prev, x: nextVal }));
+        scheduleAxisUpdate('x', clamped === 0 ? 0 : clamped);
       },
-      [onChangeRotation]
+      [scheduleAxisUpdate]
     );
 
     const handleChangeY = useCallback(
@@ -129,10 +180,9 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
         const parsed = Number(event.target.value);
         if (!Number.isFinite(parsed)) return;
         const clamped = Math.max(-180, Math.min(180, Math.round(parsed)));
-        const nextVal = clamped === 0 ? 0 : clamped;
-        onChangeRotation((prev) => (prev.y === nextVal ? prev : { ...prev, y: nextVal }));
+        scheduleAxisUpdate('y', clamped === 0 ? 0 : clamped);
       },
-      [onChangeRotation]
+      [scheduleAxisUpdate]
     );
 
     const handleChangeZ = useCallback(
@@ -140,14 +190,18 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
         const parsed = Number(event.target.value);
         if (!Number.isFinite(parsed)) return;
         const clamped = Math.max(-180, Math.min(180, Math.round(parsed)));
-        const nextVal = clamped === 0 ? 0 : clamped;
-        onChangeRotation((prev) => (prev.z === nextVal ? prev : { ...prev, z: nextVal }));
+        scheduleAxisUpdate('z', clamped === 0 ? 0 : clamped);
       },
-      [onChangeRotation]
+      [scheduleAxisUpdate]
     );
 
     const handleResetAxis = useCallback(
       (axis: 'x' | 'y' | 'z') => {
+        if (sliderRafRef.current !== null) {
+          cancelAnimationFrame(sliderRafRef.current);
+          sliderRafRef.current = null;
+        }
+        pendingAxisRef.current = null;
         onInteractingChange(false);
         onChangeRotation((prev) => (prev[axis] === 0 ? prev : { ...prev, [axis]: 0 }));
       },
@@ -155,12 +209,22 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
     );
 
     const handleResetAll = useCallback(() => {
+      if (sliderRafRef.current !== null) {
+        cancelAnimationFrame(sliderRafRef.current);
+        sliderRafRef.current = null;
+      }
+      pendingAxisRef.current = null;
       onInteractingChange(false);
       onChangeRotation({ x: 0, y: 0, z: 0 });
     }, [onChangeRotation, onInteractingChange]);
 
     const handleApplyPreset = useCallback(
       (preset: FreefallRotation) => {
+        if (sliderRafRef.current !== null) {
+          cancelAnimationFrame(sliderRafRef.current);
+          sliderRafRef.current = null;
+        }
+        pendingAxisRef.current = null;
         onInteractingChange(false);
         onChangeRotation(preset);
       },
@@ -175,7 +239,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
       ? 'bg-[#f4f4f6]/92 border-black/10 text-neutral-900 shadow-[0_18px_48px_rgba(0,0,0,0.16),0_2px_10px_rgba(0,0,0,0.06)]'
       : 'bg-[#1a1a1e]/92 border-white/12 text-neutral-100 shadow-[0_22px_58px_rgba(0,0,0,0.7),0_2px_12px_rgba(0,0,0,0.4)]';
 
-    const subtleText = isLightSurface ? 'text-neutral-500' : 'text-neutral-400';
+    const subtleText = isLightSurface ? 'text-neutral-600' : 'text-neutral-400';
     const dividerClass = isLightSurface ? 'border-black/8' : 'border-white/10';
     const tonalBadge = isLightSurface
       ? 'bg-black/[0.06] text-neutral-800'
@@ -209,7 +273,9 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
               'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 10px))',
           } as React.CSSProperties
         }
-        className={`m3-menu-enter fixed z-30 bottom-[var(--freefall-mobile-bottom)] inset-x-0 mx-auto w-[min(94vw,360px)] lg:inset-x-auto lg:mx-0 lg:bottom-auto lg:right-5 lg:top-1/2 lg:-translate-y-1/2 lg:w-[272px] rounded-[24px] border backdrop-blur-2xl p-3.5 select-none ${surfaceClasses}`}
+        className={`m3-menu-enter fixed z-30 bottom-[var(--freefall-mobile-bottom)] inset-x-0 mx-auto w-[min(94vw,360px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px))] overflow-y-auto overscroll-contain min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:bottom-auto min-[1025px]:right-5 min-[1025px]:top-1/2 min-[1025px]:-translate-y-1/2 min-[1025px]:w-[272px] min-[1025px]:max-h-[calc(min(100dvh,var(--app-viewport-height,100dvh))-160px)] rounded-[24px] border backdrop-blur-2xl p-3.5 select-none ${
+          isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
+        } ${surfaceClasses}`}
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 pb-2.5">
@@ -347,7 +413,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
               </div>
             ))}
           </div>
-          <p className={`hidden lg:block text-[10px] text-center mt-2 leading-tight ${subtleText}`}>
+          <p className={`hidden min-[1025px]:block text-[10px] text-center mt-2 leading-tight ${subtleText}`}>
             Drag stage to orbit · Hold Shift for Z roll
           </p>
         </div>

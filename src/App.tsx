@@ -608,13 +608,21 @@ export function App() {
     setFreefallPanelOpen(false);
   }, []);
 
-  const handleToggleMobilePanel = useCallback((panel: MobileControlPanelId) => {
-    setThemeMenuOpen(false);
-    setAssetTrayOpen(false);
-    setUrlPopoverOpen(false);
-    setCornerTextPopoverOpen(false);
-    setActiveMobilePanel((prev) => (prev === panel ? null : panel));
-  }, []);
+  const handleToggleMobilePanel = useCallback(
+    (panel: MobileControlPanelId) => {
+      if (panel === 'more' && cornerTextPopoverOpen) {
+        setCornerTextPopoverOpen(false);
+        setActiveMobilePanel(null);
+        return;
+      }
+      setThemeMenuOpen(false);
+      setAssetTrayOpen(false);
+      setUrlPopoverOpen(false);
+      setCornerTextPopoverOpen(false);
+      setActiveMobilePanel((prev) => (prev === panel ? null : panel));
+    },
+    [cornerTextPopoverOpen]
+  );
 
   const handleCloseMobilePanel = useCallback(() => {
     setActiveMobilePanel(null);
@@ -838,8 +846,11 @@ export function App() {
     }
   }, [activeScene, isTransparentBackdrop, studioBg.solidEdge]);
 
+  const hasFilePayload = (dataTransfer: DataTransfer | null): boolean =>
+    Array.from(dataTransfer?.types ?? []).includes('Files');
+
   const handleWindowDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (event.dataTransfer.types.includes('Files')) {
+    if (hasFilePayload(event.dataTransfer)) {
       event.preventDefault();
       dragDepthRef.current += 1;
       setIsWindowDragOver(true);
@@ -847,13 +858,13 @@ export function App() {
   }, []);
 
   const handleWindowDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (event.dataTransfer.types.includes('Files')) {
+    if (hasFilePayload(event.dataTransfer)) {
       event.preventDefault();
     }
   }, []);
 
   const handleWindowDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (event.dataTransfer.types.includes('Files')) {
+    if (hasFilePayload(event.dataTransfer)) {
       const leftViewport =
         event.relatedTarget === null ||
         event.clientX <= 0 ||
@@ -871,7 +882,7 @@ export function App() {
     async (event: React.DragEvent<HTMLDivElement>) => {
       dragDepthRef.current = 0;
       setIsWindowDragOver(false);
-      if (!event.dataTransfer.types.includes('Files')) return;
+      if (!hasFilePayload(event.dataTransfer)) return;
       event.preventDefault();
       const { files, rejectedCount } = await extractImageFilesFromDataTransfer(event.dataTransfer);
       if (!isMountedRef.current) return;
@@ -898,6 +909,16 @@ export function App() {
     : { background: studioBg.background };
 
   const isEdgeBleedScene = activeScene === 20 || activeScene === 'wave-20';
+  const isFreefallPanelVisible =
+    activeTheme === 'freefall' &&
+    freefallPanelOpen &&
+    !isCapturing &&
+    !isMinimized &&
+    !themeMenuOpen &&
+    !assetTrayOpen &&
+    !urlPopoverOpen &&
+    !cornerTextPopoverOpen &&
+    activeMobilePanel === null;
 
   return (
     <div
@@ -907,7 +928,7 @@ export function App() {
       onDropCapture={handleWindowDropCapture}
       onDrop={handleWindowDrop}
       style={stageBackdropStyle}
-      className={`studio-app-shell min-h-[100dvh] overflow-x-clip ${
+      className={`studio-app-shell ${
         isTransparentBackdrop && !isCapturing ? 'studio-checkerboard' : ''
       } ${isCapturing ? 'studio-hide-cursor' : ''}`}
     >
@@ -949,10 +970,8 @@ export function App() {
         <main
           ref={stageViewportRef}
           aria-label={SCENE_STAGE_LABELS[activeScene]}
-          className={`relative isolate z-0 flex-1 min-h-0 w-full flex flex-col items-center justify-center select-none ${
-            isEdgeBleedScene ? 'overflow-hidden' : 'overflow-x-clip'
-          } ${
-            isCapturing || isEdgeBleedScene ? '' : 'pb-28 sm:pb-32 studio-stage-clearance'
+          className={`relative isolate z-0 flex-1 min-h-0 w-full flex flex-col items-center justify-center select-none overflow-hidden ${
+            isCapturing || isEdgeBleedScene ? '' : 'studio-stage-clearance'
           }`}
         >
           <div className="relative flex-1 min-h-0 w-full">
@@ -998,17 +1017,7 @@ export function App() {
         </main>
 
         <FreefallControls
-          isOpen={
-            activeTheme === 'freefall' &&
-            freefallPanelOpen &&
-            !isCapturing &&
-            !isMinimized &&
-            !themeMenuOpen &&
-            !assetTrayOpen &&
-            !urlPopoverOpen &&
-            !cornerTextPopoverOpen &&
-            activeMobilePanel === null
-          }
+          isOpen={isFreefallPanelVisible}
           isLightSurface={isLightSurface}
           activeScene={isFreefallScene(activeScene) ? activeScene : lastFreefallScene}
           rotation={freefallRotation}
@@ -1046,7 +1055,7 @@ export function App() {
           assetTrayOpen={assetTrayOpen}
           urlPopoverOpen={urlPopoverOpen}
           cornerTextPopoverOpen={cornerTextPopoverOpen}
-          freefallPanelOpen={freefallPanelOpen}
+          freefallPanelOpen={isFreefallPanelVisible}
           activeMobilePanel={activeMobilePanel}
           customUrl={customUrl}
           cornerText={cornerText}

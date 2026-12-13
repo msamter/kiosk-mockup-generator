@@ -61,7 +61,7 @@ export interface ViewportStageLayout {
 const DEFAULT_DESKTOP_MARGIN_X = 80;
 const DEFAULT_DESKTOP_MARGIN_Y = 140;
 
-const MOBILE_PORTRAIT_MAX_WIDTH = 768;
+const MOBILE_PORTRAIT_MAX_WIDTH = 900;
 const MOBILE_GRID_PHONE_WIDTH = 380;
 const MOBILE_GRID_PHONE_HEIGHT = 796;
 const MOBILE_GRID_GAP_PX = 24;
@@ -611,8 +611,6 @@ export function useViewportScale(
     readSafeStageDimensions(stageContainerRef?.current ?? null)
   );
 
-  const isEdgeBleedScene = activeScene === 20 || activeScene === 'wave-20';
-
   useEffect(() => {
     if (freeze) return;
     let rafId = 0;
@@ -655,7 +653,7 @@ export function useViewportScale(
       window.removeEventListener('studio-dock-metrics', measure);
       window.visualViewport?.removeEventListener('resize', measure);
     };
-  }, [stageContainerRef, freeze, isEdgeBleedScene]);
+  }, [stageContainerRef, freeze]);
 
   return useMemo(() => {
     const isPortraitMobile =
