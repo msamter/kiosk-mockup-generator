@@ -1,4 +1,12 @@
-import { UploadedAsset } from '../types/assets';
+import {
+  captureDataTransferSnapshot,
+  DataTransferSnapshot,
+  FileSystemEntryLike,
+  MAX_UPLOAD_ASSETS,
+  UploadedAsset,
+} from '../types/assets';
+
+export { MAX_UPLOAD_ASSETS };
 
 const ALLOWED_IMAGE_MIMES = new Set([
   'image/png',
@@ -7,22 +15,8 @@ const ALLOWED_IMAGE_MIMES = new Set([
   'image/gif',
 ]);
 
-export const MAX_UPLOAD_ASSETS = 32;
 const MAX_IMAGE_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_MOCKUP_IMAGE_DIMENSION = 1600;
-
-interface FileSystemEntryLike {
-  isFile: boolean;
-  isDirectory: boolean;
-  name: string;
-  file?: (success: (file: File) => void, error?: (err: unknown) => void) => void;
-  createReader?: () => {
-    readEntries: (
-      success: (entries: FileSystemEntryLike[]) => void,
-      error?: (err: unknown) => void
-    ) => void;
-  };
-}
 
 export interface ExtractedImageBatch {
   files: File[];
@@ -119,27 +113,14 @@ async function readDirectoryEntries(
   return { files: [], rejectedCount: 0 };
 }
 
-export async function extractImageFilesFromDataTransfer(
-  dataTransfer: DataTransfer
+export async function extractImageFilesFromSnapshot(
+  snapshot: DataTransferSnapshot
 ): Promise<ExtractedImageBatch> {
-  const items = Array.from(dataTransfer.items ?? []);
-  const entries: FileSystemEntryLike[] = [];
-
-  for (const item of items) {
-    const webkitItem = item as DataTransferItem & {
-      webkitGetAsEntry?: () => FileSystemEntryLike | null;
-    };
-    const entry = webkitItem.webkitGetAsEntry?.();
-    if (entry) {
-      entries.push(entry);
-    }
-  }
-
-  if (entries.length > 0) {
+  if (snapshot.entries.length > 0) {
     const remaining = { count: MAX_UPLOAD_ASSETS };
     const flat: File[] = [];
     let rejectedCount = 0;
-    for (const entry of entries) {
+    for (const entry of snapshot.entries) {
       if (remaining.count <= 0) break;
       const result = await readDirectoryEntries(entry, remaining);
       flat.push(...result.files);
@@ -151,7 +132,13 @@ export async function extractImageFilesFromDataTransfer(
     };
   }
 
-  return filterSupportedImages(dataTransfer.files ?? []);
+  return filterSupportedImages(snapshot.files);
+}
+
+export async function extractImageFilesFromDataTransfer(
+  dataTransfer: DataTransfer
+): Promise<ExtractedImageBatch> {
+  return extractImageFilesFromSnapshot(captureDataTransferSnapshot(dataTransfer));
 }
 
 export function filterSupportedImages(fileList: FileList | File[]): ExtractedImageBatch {

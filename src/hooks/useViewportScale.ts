@@ -1,4 +1,4 @@
-import { RefObject, useEffect, useMemo, useState } from 'react';
+import { RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CHARISMA_SCENE_LAYOUTS,
   CharismaFrameItem,
@@ -6,8 +6,11 @@ import {
   isCharismaScene,
   isGridScene,
   isHourglassScene,
+  isScribeScene,
   isWaveScene,
+  SCRIBE_SCENE_LAYOUTS,
   StudioPageId,
+  TABLET_SIZE_SPECS,
   WAVE_SCENE_LAYOUTS,
 } from '../types/studio';
 
@@ -45,6 +48,11 @@ export interface ResponsiveHourglassLayout {
   gapPx: number;
 }
 
+export interface ResponsiveScribeLayout {
+  direction: 'col';
+  gapPx: number;
+}
+
 export interface NativePhoneScreenSize {
   width: number;
   height: number;
@@ -56,6 +64,7 @@ export interface ViewportStageLayout {
   responsiveGrid: ResponsiveGridLayout | null;
   responsiveCharismaWave: ResponsiveCharismaWaveLayout | null;
   responsiveHourglass: ResponsiveHourglassLayout | null;
+  responsiveScribe: ResponsiveScribeLayout | null;
 }
 
 const DEFAULT_DESKTOP_MARGIN_X = 80;
@@ -275,6 +284,7 @@ function computeMobilePortraitGrid(
     },
     responsiveCharismaWave: null,
     responsiveHourglass: null,
+    responsiveScribe: null,
   };
 }
 
@@ -362,6 +372,7 @@ function computeMobilePortraitStack(
     responsiveGrid: null,
     responsiveCharismaWave: bestResult,
     responsiveHourglass: null,
+    responsiveScribe: null,
   };
 }
 
@@ -440,6 +451,7 @@ function computeMobilePortraitWave(
     responsiveGrid: null,
     responsiveCharismaWave: bestResult,
     responsiveHourglass: null,
+    responsiveScribe: null,
   };
 }
 
@@ -490,7 +502,132 @@ function computeMobilePortraitHourglass(
       rows: bestRows,
       gapPx,
     },
+    responsiveScribe: null,
   };
+}
+
+function computeMobilePortraitScribe(
+  scene: Extract<StudioPageId, keyof typeof SCRIBE_SCENE_LAYOUTS>,
+  availableWidth: number,
+  availableHeight: number
+): ViewportStageLayout | null {
+  const layout = SCRIBE_SCENE_LAYOUTS[scene];
+  if (layout.items.length < 2) return null;
+
+  const gapPx = 40;
+  let rowW = 0;
+  let rowH = 0;
+  let colW = 0;
+  let colH = 0;
+
+  for (let i = 0; i < layout.items.length; i += 1) {
+    const spec = TABLET_SIZE_SPECS[layout.items[i].size];
+    const outerW = spec.screenWidth + spec.bezelPadPx * 2 + 16;
+    const outerH = spec.screenHeight + spec.bezelPadPx * 2 + 16;
+    rowW += outerW + (i > 0 ? gapPx : 0);
+    rowH = Math.max(rowH, outerH);
+    colW = Math.max(colW, outerW);
+    colH += outerH + (i > 0 ? gapPx : 0);
+  }
+
+  const horizontalScale = Math.min(1, availableWidth / rowW, availableHeight / rowH);
+  const stackedScale = Math.min(1, availableWidth / colW, availableHeight / colH);
+
+  if (stackedScale <= horizontalScale + 0.015) {
+    return null;
+  }
+
+  return {
+    fitScale: quantizeFitScale(stackedScale),
+    nativePhoneScreen: null,
+    responsiveGrid: null,
+    responsiveCharismaWave: null,
+    responsiveHourglass: null,
+    responsiveScribe: {
+      direction: 'col',
+      gapPx,
+    },
+  };
+}
+
+function areStageLayoutsEqual(a: ViewportStageLayout, b: ViewportStageLayout): boolean {
+  if (a.fitScale !== b.fitScale) return false;
+
+  if (
+    (a.nativePhoneScreen === null) !== (b.nativePhoneScreen === null) ||
+    (a.nativePhoneScreen &&
+      b.nativePhoneScreen &&
+      (a.nativePhoneScreen.width !== b.nativePhoneScreen.width ||
+        a.nativePhoneScreen.height !== b.nativePhoneScreen.height))
+  ) {
+    return false;
+  }
+
+  if (
+    (a.responsiveGrid === null) !== (b.responsiveGrid === null) ||
+    (a.responsiveGrid &&
+      b.responsiveGrid &&
+      (a.responsiveGrid.columns !== b.responsiveGrid.columns ||
+        a.responsiveGrid.rows !== b.responsiveGrid.rows ||
+        a.responsiveGrid.gapClass !== b.responsiveGrid.gapClass))
+  ) {
+    return false;
+  }
+
+  if (
+    (a.responsiveScribe === null) !== (b.responsiveScribe === null) ||
+    (a.responsiveScribe &&
+      b.responsiveScribe &&
+      (a.responsiveScribe.direction !== b.responsiveScribe.direction ||
+        a.responsiveScribe.gapPx !== b.responsiveScribe.gapPx))
+  ) {
+    return false;
+  }
+
+  if ((a.responsiveHourglass === null) !== (b.responsiveHourglass === null)) return false;
+  if (a.responsiveHourglass && b.responsiveHourglass) {
+    if (
+      a.responsiveHourglass.gapPx !== b.responsiveHourglass.gapPx ||
+      a.responsiveHourglass.rows.length !== b.responsiveHourglass.rows.length
+    ) {
+      return false;
+    }
+    for (let r = 0; r < a.responsiveHourglass.rows.length; r += 1) {
+      const rowA = a.responsiveHourglass.rows[r];
+      const rowB = b.responsiveHourglass.rows[r];
+      if (rowA.length !== rowB.length) return false;
+      for (let c = 0; c < rowA.length; c += 1) {
+        if (rowA[c] !== rowB[c]) return false;
+      }
+    }
+  }
+
+  if ((a.responsiveCharismaWave === null) !== (b.responsiveCharismaWave === null)) return false;
+  if (a.responsiveCharismaWave && b.responsiveCharismaWave) {
+    if (
+      a.responsiveCharismaWave.itemGapPx !== b.responsiveCharismaWave.itemGapPx ||
+      a.responsiveCharismaWave.rowGapPx !== b.responsiveCharismaWave.rowGapPx ||
+      a.responsiveCharismaWave.rows.length !== b.responsiveCharismaWave.rows.length
+    ) {
+      return false;
+    }
+    for (let r = 0; r < a.responsiveCharismaWave.rows.length; r += 1) {
+      const rowA = a.responsiveCharismaWave.rows[r];
+      const rowB = b.responsiveCharismaWave.rows[r];
+      if (rowA.length !== rowB.length) return false;
+      for (let c = 0; c < rowA.length; c += 1) {
+        if (
+          rowA[c].frame !== rowB[c].frame ||
+          rowA[c].offsetY !== rowB[c].offsetY ||
+          rowA[c].rotateDeg !== rowB[c].rotateDeg
+        ) {
+          return false;
+        }
+      }
+    }
+  }
+
+  return true;
 }
 
 function readVisibleWindowDimensions(): { winW: number; winH: number } {
@@ -504,8 +641,9 @@ function readVisibleWindowDimensions(): { winW: number; winH: number } {
   const clientW = docEl.clientWidth > 0 ? docEl.clientWidth : innerW;
   const clientH = docEl.clientHeight > 0 ? docEl.clientHeight : innerH;
   const vv = window.visualViewport;
-  const vvW = vv && vv.width > 0 ? vv.width : innerW;
-  const vvH = vv && vv.height > 0 ? vv.height : innerH;
+  const isPinchZoomed = Boolean(vv && Number.isFinite(vv.scale) && vv.scale > 1.01);
+  const vvW = vv && !isPinchZoomed && vv.width > 0 ? vv.width : innerW;
+  const vvH = vv && !isPinchZoomed && vv.height > 0 ? vv.height : innerH;
 
   return {
     winW: Math.max(240, Math.round(Math.min(innerW, clientW, vvW))),
@@ -517,10 +655,11 @@ function readSafeStageDimensions(
   container: HTMLElement | null
 ): ViewportMetrics {
   const { winW, winH } = readVisibleWindowDimensions();
+  const isShortViewport = winH <= 540;
 
-  const defaultTopChrome = winW < 640 ? 52 : 56;
-  const defaultDockTopOffset = winW < 640 ? 76 : 82;
-  const defaultBottomPad = winW < 640 ? 16 : 20;
+  const defaultTopChrome = isShortViewport ? 46 : winW < 640 ? 52 : 56;
+  const defaultDockTopOffset = isShortViewport ? 64 : winW < 640 ? 76 : 82;
+  const defaultBottomPad = isShortViewport ? 8 : winW < 640 ? 16 : 20;
 
   // Skip forced getComputedStyle reads before the stage container has mounted;
   // useEffect triggers an exact post-mount measurement on the next frame.
@@ -533,39 +672,42 @@ function readSafeStageDimensions(
     };
   }
 
-  const rootStyle = window.getComputedStyle(document.documentElement);
+  // Read inline CSS vars written by useVisualViewport / StudioControls in O(1) without forcing style recalc
+  const rootInlineStyle = document.documentElement.style;
   const measuredDockTopOffset = parseFloat(
-    rootStyle.getPropertyValue('--studio-dock-top-offset')
+    rootInlineStyle.getPropertyValue('--studio-dock-top-offset')
   );
   const viewportTopOffset =
-    parseFloat(rootStyle.getPropertyValue('--app-viewport-top')) || 0;
+    parseFloat(rootInlineStyle.getPropertyValue('--app-viewport-top')) || 0;
   const viewportBottomOffset =
-    parseFloat(rootStyle.getPropertyValue('--app-viewport-bottom-offset')) || 0;
+    parseFloat(rootInlineStyle.getPropertyValue('--app-viewport-bottom-offset')) || 0;
 
-  // Read browser-resolved safe-area-inset-bottom + viewport bottom offset in a single style lookup
-  const dockShellEl = document.querySelector<HTMLElement>('[data-studio-dock-shell="true"]');
-  const dockShellStyle = dockShellEl ? window.getComputedStyle(dockShellEl) : null;
-  const dockShellBottomPad = dockShellStyle
-    ? parseFloat(dockShellStyle.paddingBottom) || 0
-    : viewportBottomOffset;
-  const dockShellBottomGap = dockShellStyle
-    ? parseFloat(dockShellStyle.bottom) || (winW < 640 ? 20 : 24)
-    : winW < 640
-      ? 20
-      : 24;
-
-  // Read live dock height directly from DOM so resized docks are never underestimated
-  const dockNavEl = dockShellEl?.querySelector<HTMLElement>('nav, button') ?? null;
-  const directDockTopOffset = dockNavEl
-    ? Math.round(dockNavEl.offsetHeight + dockShellBottomGap + dockShellBottomPad)
-    : 0;
-
-  const effectiveDockTopOffset = Math.max(
-    directDockTopOffset,
+  let dockShellBottomPad = viewportBottomOffset;
+  let effectiveDockTopOffset =
     Number.isFinite(measuredDockTopOffset) && measuredDockTopOffset > 0
       ? measuredDockTopOffset
-      : defaultDockTopOffset
-  );
+      : 0;
+
+  // Only query dock DOM/styles as a fallback before StudioControls publishes --studio-dock-top-offset
+  if (effectiveDockTopOffset <= 0) {
+    const dockShellEl = document.querySelector<HTMLElement>('[data-studio-dock-shell="true"]');
+    const dockShellStyle = dockShellEl ? window.getComputedStyle(dockShellEl) : null;
+    dockShellBottomPad = dockShellStyle
+      ? parseFloat(dockShellStyle.paddingBottom) || viewportBottomOffset
+      : viewportBottomOffset;
+    const dockShellBottomGap = dockShellStyle
+      ? parseFloat(dockShellStyle.bottom) || (isShortViewport ? 10 : winW < 640 ? 20 : 24)
+      : isShortViewport
+        ? 10
+        : winW < 640
+          ? 20
+          : 24;
+    const dockNavEl = dockShellEl?.querySelector<HTMLElement>('nav, button') ?? null;
+    const directDockTopOffset = dockNavEl
+      ? Math.round(dockNavEl.offsetHeight + dockShellBottomGap + dockShellBottomPad)
+      : 0;
+    effectiveDockTopOffset = Math.max(directDockTopOffset, defaultDockTopOffset);
+  }
 
   let padX = 0;
   let computedPadTop = 0;
@@ -583,10 +725,11 @@ function readSafeStageDimensions(
   }
 
   const topClearance = Math.max(computedPadTop, defaultTopChrome + viewportTopOffset);
+  const minFloorClearance = isShortViewport ? 72 : winW < 640 ? 92 : 102;
   const bottomClearance = Math.max(
     computedPadBottom,
     effectiveDockTopOffset + defaultBottomPad,
-    (winW < 640 ? 92 : 102) + dockShellBottomPad
+    minFloorClearance + dockShellBottomPad
   );
 
   const containerInnerH = Math.round(containerHeight - computedPadTop - computedPadBottom);
@@ -614,6 +757,7 @@ export function useViewportScale(
   const [viewport, setViewport] = useState<ViewportMetrics>(() =>
     readSafeStageDimensions(stageContainerRef?.current ?? null)
   );
+  const lastLayoutRef = useRef<ViewportStageLayout | null>(null);
 
   useEffect(() => {
     if (freeze) return;
@@ -660,6 +804,15 @@ export function useViewportScale(
   }, [stageContainerRef, freeze]);
 
   return useMemo(() => {
+    const finalize = (next: ViewportStageLayout): ViewportStageLayout => {
+      const prev = lastLayoutRef.current;
+      if (prev && areStageLayoutsEqual(prev, next)) {
+        return prev;
+      }
+      lastLayoutRef.current = next;
+      return next;
+    };
+
     const isPortraitMobile =
       viewport.windowWidth < MOBILE_PORTRAIT_MAX_WIDTH &&
       viewport.windowHeight >= viewport.windowWidth;
@@ -669,25 +822,39 @@ export function useViewportScale(
       const availableHeight = Math.max(160, viewport.height - MOBILE_STAGE_MARGIN_Y);
 
       if (isGridScene(activeScene) && activeScene !== 20) {
-        return computeMobilePortraitGrid(activeScene, availableWidth, availableHeight);
+        return finalize(computeMobilePortraitGrid(activeScene, availableWidth, availableHeight));
       }
 
       if (isCharismaScene(activeScene)) {
-        return computeMobilePortraitStack(activeScene, availableWidth, availableHeight);
+        return finalize(computeMobilePortraitStack(activeScene, availableWidth, availableHeight));
       }
 
       if (isWaveScene(activeScene) && activeScene !== 'wave-20') {
-        return computeMobilePortraitWave(activeScene, availableWidth, availableHeight);
+        return finalize(computeMobilePortraitWave(activeScene, availableWidth, availableHeight));
       }
 
       if (isHourglassScene(activeScene)) {
-        return computeMobilePortraitHourglass(activeScene, availableWidth, availableHeight);
+        return finalize(
+          computeMobilePortraitHourglass(activeScene, availableWidth, availableHeight)
+        );
+      }
+
+      if (isScribeScene(activeScene)) {
+        const stackedScribe = computeMobilePortraitScribe(
+          activeScene,
+          availableWidth,
+          availableHeight
+        );
+        if (stackedScribe) {
+          return finalize(stackedScribe);
+        }
       }
     }
 
     const lockup = SCENE_LOCKUPS[activeScene];
     const isMobile = viewport.windowWidth < 640;
     const isTablet = viewport.windowWidth >= 640 && viewport.windowWidth <= 1180;
+    const isShortViewport = viewport.windowHeight <= 540;
     const baseDesktopMarginX = lockup.desktopMarginX ?? DEFAULT_DESKTOP_MARGIN_X;
     const baseDesktopMarginY = lockup.desktopMarginY ?? DEFAULT_DESKTOP_MARGIN_Y;
     const marginX = isMobile
@@ -700,13 +867,15 @@ export function useViewportScale(
     const marginY =
       lockup.fitMode === 'cover'
         ? 0
-        : isTablet
-          ? 16
-          : (isMobile ? lockup.mobileMarginY : baseDesktopMarginY) === 0
-            ? 0
-            : isMobile
-              ? 12
-              : 14;
+        : isShortViewport
+          ? 8
+          : isTablet
+            ? 16
+            : (isMobile ? lockup.mobileMarginY : baseDesktopMarginY) === 0
+              ? 0
+              : isMobile
+                ? 12
+                : 14;
     const availableWidth =
       lockup.fitMode === 'cover'
         ? Math.max(240, viewport.windowWidth)
@@ -740,23 +909,25 @@ export function useViewportScale(
       );
 
       if (nativeW >= PHONE_BASE_SCREEN_W && nativeH >= PHONE_BASE_SCREEN_H) {
-        return {
+        return finalize({
           fitScale: 1,
           nativePhoneScreen: null,
           responsiveGrid: null,
           responsiveCharismaWave: null,
           responsiveHourglass: null,
-        };
+          responsiveScribe: null,
+        });
       }
 
       if (nativeW >= MIN_NATIVE_PHONE_SCREEN_W && nativeH >= 692) {
-        return {
+        return finalize({
           fitScale: 1,
           nativePhoneScreen: { width: nativeW, height: nativeH },
           responsiveGrid: null,
           responsiveCharismaWave: null,
           responsiveHourglass: null,
-        };
+          responsiveScribe: null,
+        });
       }
     }
 
@@ -764,12 +935,13 @@ export function useViewportScale(
       lockup.fitMode === 'cover'
         ? Math.min(1, Math.max(availableWidth / lockup.width, availableHeight / lockup.height))
         : Math.min(1, availableWidth / lockup.width, availableHeight / lockup.height);
-    return {
+    return finalize({
       fitScale: quantizeFitScale(rawScale),
       nativePhoneScreen: null,
       responsiveGrid: null,
       responsiveCharismaWave: null,
       responsiveHourglass: null,
-    };
+      responsiveScribe: null,
+    });
   }, [activeScene, viewport.width, viewport.height, viewport.windowWidth, viewport.windowHeight]);
 }

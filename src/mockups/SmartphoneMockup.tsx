@@ -210,6 +210,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
               title={`Mobile preview frame ${frameIndex}`}
               width={screenWidthPx}
               height={screenHeightPx}
+              loading={lightweightShadow ? 'lazy' : undefined}
               onLoad={handleIframeLoad}
               onError={handleIframeError}
               referrerPolicy="no-referrer"

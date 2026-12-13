@@ -39,12 +39,13 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
 
     const syncPopoverAnchor = useCallback(() => {
       if (typeof document === 'undefined' || typeof window === 'undefined') return;
+      const viewportW = window.innerWidth || document.documentElement.clientWidth || 1024;
+      if (viewportW <= 1024) return;
       const trigger = document.querySelector<HTMLButtonElement>(
         '[data-url-popover-trigger="true"]'
       );
       if (!trigger || trigger.offsetParent === null) return;
       const rect = trigger.getBoundingClientRect();
-      const viewportW = window.innerWidth || document.documentElement.clientWidth || 1024;
       const desiredRight = viewportW - rect.right;
       const maxRight = Math.max(12, viewportW - 372);
       setDesktopRightPx(Math.round(Math.max(12, Math.min(desiredRight, maxRight))));
@@ -170,7 +171,7 @@ export const UrlPopover: React.FC<UrlPopoverProps> = React.memo(
             '--url-popover-right': `${desktopRightPx}px`,
           } as React.CSSProperties
         }
-        className={`m3-menu-enter origin-bottom min-[1025px]:origin-bottom-right fixed z-[55] inset-x-0 mx-auto min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:right-[var(--url-popover-right)] w-[min(92vw,360px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px))] sm:max-h-[min(60dvh,var(--studio-dock-available-above,340px))] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-2xl p-4 ${
+        className={`m3-menu-enter origin-bottom min-[1025px]:origin-bottom-right fixed z-[55] inset-x-0 mx-auto min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:right-[var(--url-popover-right)] w-[min(92vw,360px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px))] sm:max-h-[min(60dvh,var(--studio-dock-available-above,340px))] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-lg p-4 ${
           isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
         } ${panelSurface}`}
       >

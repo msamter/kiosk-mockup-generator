@@ -18,6 +18,7 @@ import {
   SCENE_VISIBLE_COUNTS,
   SCRIBE_SCENE_LAYOUTS,
   StudioPageId,
+  StudioThemeId,
   WAVE_SCENE_LAYOUTS,
 } from '../types/studio';
 import {
@@ -25,29 +26,69 @@ import {
   ResponsiveCharismaWaveLayout,
   ResponsiveGridLayout,
   ResponsiveHourglassLayout,
+  ResponsiveScribeLayout,
 } from '../hooks/useViewportScale';
 import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 
+const loadAppleWatchMockup = () => import('../mockups/AppleWatchMockup');
+const loadDesktopMockup = () => import('../mockups/DesktopMockup');
+const loadDynamicStage = () => import('./DynamicStage');
+const loadFreefallStage = () => import('./FreefallStage');
+const loadLiveActionStage = () => import('./LiveActionStage');
+const loadTabletMockup = () => import('../mockups/TabletMockup');
+const loadWatchMockup = () => import('../mockups/WatchMockup');
+
+const prefetchedThemes = new Set<StudioThemeId>();
+
+export function prefetchThemeStage(theme: StudioThemeId): void {
+  if (prefetchedThemes.has(theme)) return;
+  prefetchedThemes.add(theme);
+  switch (theme) {
+    case 'dynamic':
+      void loadDynamicStage();
+      break;
+    case 'terminal':
+      void loadDesktopMockup();
+      break;
+    case 'scribe':
+      void loadTabletMockup();
+      break;
+    case 'hourglass':
+      void loadWatchMockup();
+      void loadAppleWatchMockup();
+      break;
+    case 'live-action':
+      void loadLiveActionStage();
+      break;
+    case 'freefall':
+      void loadFreefallStage();
+      void import('../components/controls/FreefallControls');
+      break;
+    default:
+      break;
+  }
+}
+
 const AppleWatchMockup = lazy(() =>
-  import('../mockups/AppleWatchMockup').then((m) => ({ default: m.AppleWatchMockup }))
+  loadAppleWatchMockup().then((m) => ({ default: m.AppleWatchMockup }))
 );
 const DesktopMockup = lazy(() =>
-  import('../mockups/DesktopMockup').then((m) => ({ default: m.DesktopMockup }))
+  loadDesktopMockup().then((m) => ({ default: m.DesktopMockup }))
 );
 const DynamicStage = lazy(() =>
-  import('./DynamicStage').then((m) => ({ default: m.DynamicStage }))
+  loadDynamicStage().then((m) => ({ default: m.DynamicStage }))
 );
 const FreefallStage = lazy(() =>
-  import('./FreefallStage').then((m) => ({ default: m.FreefallStage }))
+  loadFreefallStage().then((m) => ({ default: m.FreefallStage }))
 );
 const LiveActionStage = lazy(() =>
-  import('./LiveActionStage').then((m) => ({ default: m.LiveActionStage }))
+  loadLiveActionStage().then((m) => ({ default: m.LiveActionStage }))
 );
 const TabletMockup = lazy(() =>
-  import('../mockups/TabletMockup').then((m) => ({ default: m.TabletMockup }))
+  loadTabletMockup().then((m) => ({ default: m.TabletMockup }))
 );
 const WatchMockup = lazy(() =>
-  import('../mockups/WatchMockup').then((m) => ({ default: m.WatchMockup }))
+  loadWatchMockup().then((m) => ({ default: m.WatchMockup }))
 );
 
 interface StageCompositionProps {
@@ -56,6 +97,7 @@ interface StageCompositionProps {
   responsiveGrid: ResponsiveGridLayout | null;
   responsiveCharismaWave: ResponsiveCharismaWaveLayout | null;
   responsiveHourglass: ResponsiveHourglassLayout | null;
+  responsiveScribe: ResponsiveScribeLayout | null;
   showBezel: boolean;
   bezelFinish: BezelFinishId;
   backgroundTone: number;
@@ -80,6 +122,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
     responsiveGrid,
     responsiveCharismaWave,
     responsiveHourglass,
+    responsiveScribe,
     showBezel,
     bezelFinish,
     backgroundTone,
@@ -96,7 +139,9 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
     onClearOverride,
     onOpenAssetTray,
   }) => {
-    const isDenseWall = SCENE_VISIBLE_COUNTS[activeScene] >= 8;
+    const visibleCount = SCENE_VISIBLE_COUNTS[activeScene];
+    const isDenseWall = visibleCount >= 8;
+    const isUltraDenseWall = visibleCount >= 16;
 
     const renderPhone = (frameNum: number) => (
       <SmartphoneMockup
@@ -112,6 +157,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
         override={frameOverrides[frameNum]}
         isSelected={selectedFrameIndex === frameNum}
         lightweightShadow={isDenseWall}
+        hideSideButtons={isUltraDenseWall}
         screenWidthPx={nativePhoneScreen?.width}
         screenHeightPx={nativePhoneScreen?.height}
         onSelectFrame={onSelectFrame}
@@ -263,7 +309,10 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       return (
         <Suspense fallback={null}>
           <div
-            className={`flex flex-row items-center justify-center transition-[transform,opacity] duration-200 ease-out ${layout.gapClass}`}
+            style={responsiveScribe ? { gap: `${responsiveScribe.gapPx}px` } : undefined}
+            className={`flex ${
+              responsiveScribe ? 'flex-col' : `flex-row ${layout.gapClass}`
+            } items-center justify-center transition-[transform,opacity] duration-200 ease-out`}
           >
             {layout.items.map((item) => (
               <TabletMockup

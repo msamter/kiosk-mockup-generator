@@ -15,6 +15,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { STUDIO_THEMES, StudioThemeId } from '../../types/studio';
+import { prefetchThemeStage } from '../../stages/StageComposition';
 
 interface ThemeDropdownProps {
   activeTheme: StudioThemeId;
@@ -64,23 +65,33 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
     const containerRef = useRef<HTMLDivElement | null>(null);
     const menuRef = useRef<HTMLDivElement | null>(null);
     const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+    const thumbRef = useRef<HTMLDivElement | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
     const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
     itemRefs.current.length = STUDIO_THEMES.length;
     const activeThemeRef = useRef<StudioThemeId>(activeTheme);
     activeThemeRef.current = activeTheme;
     const restoreFocusRafRef = useRef<number | null>(null);
+    const scrollRafRef = useRef<number | null>(null);
     const scrollIdleTimerRef = useRef<number | null>(null);
     const dragCleanupRef = useRef<(() => void) | null>(null);
+    const thumbOffsetRef = useRef<number>(0);
+    const thumbActiveRef = useRef<boolean>(false);
     const [desktopLeftPx, setDesktopLeftPx] = useState<number>(16);
     const [isScrolling, setIsScrolling] = useState(false);
     const [isDraggingThumb, setIsDraggingThumb] = useState(false);
     const [scrollThumb, setScrollThumb] = useState<{
       visible: boolean;
       heightPx: number;
-      offsetPx: number;
-      trackHeightPx: number;
-    }>({ visible: false, heightPx: 32, offsetPx: 0, trackHeightPx: 0 });
+    }>({ visible: false, heightPx: 32 });
+
+    thumbActiveRef.current = isScrolling || isDraggingThumb;
+
+    const applyThumbTransform = useCallback((offsetPx: number, active: boolean) => {
+      const thumbEl = thumbRef.current;
+      if (!thumbEl) return;
+      thumbEl.style.transform = `translate3d(-50%, ${offsetPx}px, 0) scaleX(${active ? 1.5 : 1})`;
+    }, []);
 
     const updateScrollThumb = useCallback(() => {
       const el = scrollContainerRef.current;
@@ -88,9 +99,8 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
       const { scrollTop, scrollHeight, clientHeight } = el;
       const maxScroll = scrollHeight - clientHeight;
       if (maxScroll <= 2) {
-        setScrollThumb((prev) =>
-          prev.visible ? { visible: false, heightPx: 32, offsetPx: 0, trackHeightPx: 0 } : prev
-        );
+        thumbOffsetRef.current = 0;
+        setScrollThumb((prev) => (prev.visible ? { visible: false, heightPx: 32 } : prev));
         return;
       }
 
@@ -101,22 +111,23 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
       );
       const maxTravel = Math.max(0, trackHeightPx - heightPx);
       const offsetPx = (scrollTop / maxScroll) * maxTravel;
+      thumbOffsetRef.current = offsetPx;
+      applyThumbTransform(offsetPx, thumbActiveRef.current);
 
       setScrollThumb((prev) =>
-        prev.visible &&
-        prev.heightPx === heightPx &&
-        prev.trackHeightPx === trackHeightPx &&
-        Math.abs(prev.offsetPx - offsetPx) < 0.5
-          ? prev
-          : { visible: true, heightPx, offsetPx, trackHeightPx }
+        prev.visible && prev.heightPx === heightPx ? prev : { visible: true, heightPx }
       );
-    }, []);
+    }, [applyThumbTransform]);
 
     useEffect(() => {
       return () => {
         if (restoreFocusRafRef.current !== null) {
           cancelAnimationFrame(restoreFocusRafRef.current);
           restoreFocusRafRef.current = null;
+        }
+        if (scrollRafRef.current !== null) {
+          cancelAnimationFrame(scrollRafRef.current);
+          scrollRafRef.current = null;
         }
         if (scrollIdleTimerRef.current !== null) {
           window.clearTimeout(scrollIdleTimerRef.current);
@@ -128,6 +139,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
     }, []);
 
     const syncMenuAnchor = useCallback(() => {
+      if (typeof window === 'undefined' || window.innerWidth <= 1024) return;
       const trigger = triggerRef.current;
       if (!trigger) return;
       const rect = trigger.getBoundingClientRect();
@@ -150,6 +162,10 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
       if (!isOpen) {
         setIsScrolling(false);
         setIsDraggingThumb(false);
+        if (scrollRafRef.current !== null) {
+          cancelAnimationFrame(scrollRafRef.current);
+          scrollRafRef.current = null;
+        }
         if (scrollIdleTimerRef.current !== null) {
           window.clearTimeout(scrollIdleTimerRef.current);
           scrollIdleTimerRef.current = null;
@@ -262,8 +278,13 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
     }, [isOpen, closeAndRestoreFocus, onClose, syncMenuAnchor, updateScrollThumb]);
 
     const handleMenuScroll = useCallback(() => {
-      updateScrollThumb();
-      setIsScrolling(true);
+      if (scrollRafRef.current === null) {
+        scrollRafRef.current = requestAnimationFrame(() => {
+          scrollRafRef.current = null;
+          updateScrollThumb();
+        });
+      }
+      setIsScrolling((prev) => (prev ? prev : true));
       if (scrollIdleTimerRef.current !== null) {
         window.clearTimeout(scrollIdleTimerRef.current);
       }
@@ -388,7 +409,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
             '--styles-menu-left': `${desktopLeftPx}px`,
           } as React.CSSProperties
         }
-        className={`m3-menu-enter origin-bottom min-[1025px]:origin-bottom-left fixed z-[55] inset-x-0 mx-auto min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:left-[var(--styles-menu-left)] w-[min(94vw,440px)] min-[1025px]:w-[244px] overflow-hidden rounded-[24px] border backdrop-blur-2xl ${menuSurface}`}
+        className={`m3-menu-enter origin-bottom min-[1025px]:origin-bottom-left fixed z-[55] inset-x-0 mx-auto min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:left-[var(--styles-menu-left)] w-[min(94vw,440px)] min-[1025px]:w-[244px] overflow-hidden rounded-[24px] border backdrop-blur-lg ${menuSurface}`}
       >
         <div
           ref={scrollContainerRef}
@@ -408,6 +429,8 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
                 type="button"
                 role="menuitemradio"
                 aria-checked={isSelected}
+                onPointerEnter={() => prefetchThemeStage(theme.id)}
+                onFocus={() => prefetchThemeStage(theme.id)}
                 onClick={() => {
                   onSelectTheme(theme.id);
                   closeAndRestoreFocus();
@@ -473,10 +496,11 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
           >
             <div className={`pointer-events-none relative h-full w-[4px] rounded-full ${scrollbarTrackBg}`}>
               <div
+                ref={thumbRef}
                 onPointerDown={handleThumbPointerDown}
                 style={{
                   height: `${scrollThumb.heightPx}px`,
-                  transform: `translate3d(-50%, ${scrollThumb.offsetPx}px, 0) scaleX(${
+                  transform: `translate3d(-50%, ${thumbOffsetRef.current}px, 0) scaleX(${
                     thumbActive ? 1.5 : 1
                   })`,
                 }}

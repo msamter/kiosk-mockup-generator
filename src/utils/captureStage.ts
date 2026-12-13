@@ -109,20 +109,32 @@ function applyExteriorTransparentKey(
   }
   const keyMagentaSpan = Math.max(120, Math.min(keyR, keyB) - keyG);
 
+  const data32 = new Uint32Array(data.buffer, data.byteOffset, total);
   const state = new Uint8Array(total);
   const queue = new Int32Array(total);
+  const boundaryList = new Int32Array(total);
   let head = 0;
   let tail = 0;
+  let boundaryCount = 0;
+  const minKeySpan = keyMagentaSpan * 0.65;
 
   const isKeyPixel = (idx: number): boolean => {
-    const p = idx * 4;
+    const p = idx << 2;
     const r = data[p];
     const g = data[p + 1];
     const b = data[p + 2];
-    const dr = Math.abs(r - keyR);
-    const dg = Math.abs(g - keyG);
-    const db = Math.abs(b - keyB);
-    return dr <= 42 && db <= 42 && dg <= 42 && Math.min(r, b) - g >= keyMagentaSpan * 0.65;
+    const dr = r - keyR;
+    const dg = g - keyG;
+    const db = b - keyB;
+    return (
+      dr >= -42 &&
+      dr <= 42 &&
+      db >= -42 &&
+      db <= 42 &&
+      dg >= -42 &&
+      dg <= 42 &&
+      (r < b ? r : b) - g >= minKeySpan
+    );
   };
 
   const enqueueIfKey = (idx: number) => {
@@ -158,102 +170,63 @@ function applyExteriorTransparentKey(
     }
   }
 
+  const visitNeighbor = (neighbor: number) => {
+    if (state[neighbor] !== 0) return;
+    if (isKeyPixel(neighbor)) {
+      state[neighbor] = 1;
+      queue[tail++] = neighbor;
+    } else {
+      state[neighbor] = 2;
+      boundaryList[boundaryCount++] = neighbor;
+    }
+  };
+
   while (head < tail) {
     const idx = queue[head++];
     const x = idx % width;
     const y = (idx - x) / width;
 
-    const p = idx * 4;
-    data[p] = 0;
-    data[p + 1] = 0;
-    data[p + 2] = 0;
-    data[p + 3] = 0;
+    data32[idx] = 0;
 
-    if (x > 0) {
-      const left = idx - 1;
-      if (state[left] === 0) {
-        if (isKeyPixel(left)) {
-          state[left] = 1;
-          queue[tail++] = left;
-        } else {
-          state[left] = 2;
-        }
-      }
-    }
-    if (x < width - 1) {
-      const right = idx + 1;
-      if (state[right] === 0) {
-        if (isKeyPixel(right)) {
-          state[right] = 1;
-          queue[tail++] = right;
-        } else {
-          state[right] = 2;
-        }
-      }
-    }
-    if (y > 0) {
-      const up = idx - width;
-      if (state[up] === 0) {
-        if (isKeyPixel(up)) {
-          state[up] = 1;
-          queue[tail++] = up;
-        } else {
-          state[up] = 2;
-        }
-      }
-    }
-    if (y < height - 1) {
-      const down = idx + width;
-      if (state[down] === 0) {
-        if (isKeyPixel(down)) {
-          state[down] = 1;
-          queue[tail++] = down;
-        } else {
-          state[down] = 2;
-        }
-      }
-    }
+    if (x > 0) visitNeighbor(idx - 1);
+    if (x < width - 1) visitNeighbor(idx + 1);
+    if (y > 0) visitNeighbor(idx - width);
+    if (y < height - 1) visitNeighbor(idx + width);
   }
 
   const decontaminate = (idx: number) => {
     if (state[idx] === 3) return;
     state[idx] = 3;
-    const p = idx * 4;
+    const p = idx << 2;
     const r = data[p];
     const g = data[p + 1];
     const b = data[p + 2];
-    const magentaExcess = Math.min(r, b) - g;
+    const magentaExcess = (r < b ? r : b) - g;
     if (magentaExcess <= 10) return;
 
     const bgFraction = Math.min(1, magentaExcess / keyMagentaSpan);
     const alpha = 1 - bgFraction;
     if (alpha <= 0.04) {
-      data[p] = 0;
-      data[p + 1] = 0;
-      data[p + 2] = 0;
-      data[p + 3] = 0;
+      data32[idx] = 0;
       return;
     }
 
-    const outR = Math.max(0, Math.min(255, Math.round((r - keyR * bgFraction) / alpha)));
-    const outG = Math.max(0, Math.min(255, Math.round((g - keyG * bgFraction) / alpha)));
-    const outB = Math.max(0, Math.min(255, Math.round((b - keyB * bgFraction) / alpha)));
-    data[p] = outR;
-    data[p + 1] = outG;
-    data[p + 2] = outB;
+    const invAlpha = 1 / alpha;
+    data[p] = Math.max(0, Math.min(255, Math.round((r - keyR * bgFraction) * invAlpha)));
+    data[p + 1] = Math.max(0, Math.min(255, Math.round((g - keyG * bgFraction) * invAlpha)));
+    data[p + 2] = Math.max(0, Math.min(255, Math.round((b - keyB * bgFraction) * invAlpha)));
     data[p + 3] = Math.max(0, Math.min(255, Math.round(alpha * 255)));
   };
 
-  for (let i = 0; i < total; i++) {
-    if (state[i] === 2) {
-      decontaminate(i);
-      const x = i % width;
-      const y = (i - x) / width;
-      if (x > 0 && state[i - 1] === 0) decontaminate(i - 1);
-      if (x < width - 1 && state[i + 1] === 0) decontaminate(i + 1);
-      if (y > 0 && state[i - width] === 0) decontaminate(i - width);
-      if (y < height - 1 && state[i + width] === 0) decontaminate(i + width);
-    }
+  for (let bIdx = 0; bIdx < boundaryCount; bIdx++) {
+    const i = boundaryList[bIdx];
+    decontaminate(i);
+    const x = i % width;
+    const y = (i - x) / width;
+    if (x > 0 && state[i - 1] === 0) decontaminate(i - 1);
+    if (x < width - 1 && state[i + 1] === 0) decontaminate(i + 1);
+    if (y > 0 && state[i - width] === 0) decontaminate(i - width);
+    if (y < height - 1 && state[i + width] === 0) decontaminate(i + width);
   }
 
   ctx.putImageData(imageData, 0, 0);

@@ -211,7 +211,7 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
           }
         }}
         onDrop={handleDrop}
-        className={`fixed left-1/2 -translate-x-1/2 z-[55] w-[min(94vw,680px)] max-h-[min(60dvh,var(--studio-dock-available-above,360px))] overflow-y-auto overscroll-contain rounded-2xl border backdrop-blur-2xl p-3.5 transition-colors focus:outline-none ${
+        className={`fixed left-1/2 -translate-x-1/2 z-[55] w-[min(94vw,680px)] max-h-[min(60dvh,var(--studio-dock-available-above,360px))] overflow-y-auto overscroll-contain rounded-2xl border backdrop-blur-lg p-3.5 transition-colors focus:outline-none ${
           isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
         } ${surfaceClasses}`}
       >

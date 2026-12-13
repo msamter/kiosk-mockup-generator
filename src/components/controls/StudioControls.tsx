@@ -41,14 +41,32 @@ import type { MobileControlPanelId } from './MobileControlPopover';
 import { StudioRangeSlider } from './StudioRangeSlider';
 import { ThemeDropdown } from './ThemeDropdown';
 
+const loadCornerTextPopover = () => import('./CornerTextPopover');
+const loadMobileControlPopover = () => import('./MobileControlPopover');
+const loadUrlPopover = () => import('./UrlPopover');
+const loadAssetTray = () => import('./AssetTray');
+
+const prefetchCornerTextPopover = () => {
+  void loadCornerTextPopover();
+};
+const prefetchMobileControlPopover = () => {
+  void loadMobileControlPopover();
+};
+const prefetchUrlPopover = () => {
+  void loadUrlPopover();
+};
+const prefetchAssetTray = () => {
+  void loadAssetTray();
+};
+
 const CornerTextPopover = lazy(() =>
-  import('./CornerTextPopover').then((m) => ({ default: m.CornerTextPopover }))
+  loadCornerTextPopover().then((m) => ({ default: m.CornerTextPopover }))
 );
 const MobileControlPopover = lazy(() =>
-  import('./MobileControlPopover').then((m) => ({ default: m.MobileControlPopover }))
+  loadMobileControlPopover().then((m) => ({ default: m.MobileControlPopover }))
 );
 const UrlPopover = lazy(() =>
-  import('./UrlPopover').then((m) => ({ default: m.UrlPopover }))
+  loadUrlPopover().then((m) => ({ default: m.UrlPopover }))
 );
 
 const COMPACT_DOCK_BREAKPOINT_QUERY = '(max-width: 1024px)';
@@ -429,6 +447,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
 
     const dockShellRef = useRef<HTMLDivElement | null>(null);
     const dockRef = useRef<HTMLElement | null>(null);
+    const lastDockMetricsRef = useRef({ height: -1, topOffset: -1, availableAbove: -1 });
     const setDockElement = useCallback((node: HTMLElement | null) => {
       dockRef.current = node;
     }, []);
@@ -438,13 +457,14 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       if (!node) return;
 
       let rafId = 0;
-      let lastHeight = -1;
-      let lastTopOffset = -1;
-      let lastAvailableAbove = -1;
 
       const updateDockMetrics = () => {
         cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(() => {
+          const vv = window.visualViewport;
+          if (vv && Number.isFinite(vv.scale) && vv.scale > 1.01) {
+            return;
+          }
           const rect = node.getBoundingClientRect();
           // Use unscaled offsetHeight alongside getBoundingClientRect so the m3-dock-enter
           // scale(0.96) entrance animation never under-reports the dock's resting height.
@@ -452,10 +472,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
           if (height > 0) {
             const rootStyle = document.documentElement.style;
             const layoutHeight = window.innerHeight || document.documentElement.clientHeight || height;
-            const vvTop = window.visualViewport ? Math.max(0, window.visualViewport.offsetTop) : 0;
-            const visibleBottom = window.visualViewport
-              ? vvTop + window.visualViewport.height
-              : layoutHeight;
+            const vvTop = vv ? Math.max(0, vv.offsetTop) : 0;
+            const visibleBottom = vv ? vvTop + vv.height : layoutHeight;
             const shell = dockShellRef.current;
             const shellComputed = shell ? window.getComputedStyle(shell) : null;
             const shellBottomGap = shellComputed ? parseFloat(shellComputed.bottom) || 0 : 20;
@@ -470,19 +488,20 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
             );
             const availableAbove = Math.max(150, Math.round(effectiveTop - (vvTop + 72)));
 
+            const prevMetrics = lastDockMetricsRef.current;
             let metricsChanged = false;
-            if (height !== lastHeight) {
-              lastHeight = height;
+            if (height !== prevMetrics.height) {
+              prevMetrics.height = height;
               rootStyle.setProperty('--studio-dock-height', `${height}px`);
               metricsChanged = true;
             }
-            if (topOffsetFromBottom !== lastTopOffset) {
-              lastTopOffset = topOffsetFromBottom;
+            if (topOffsetFromBottom !== prevMetrics.topOffset) {
+              prevMetrics.topOffset = topOffsetFromBottom;
               rootStyle.setProperty('--studio-dock-top-offset', `${topOffsetFromBottom}px`);
               metricsChanged = true;
             }
-            if (availableAbove !== lastAvailableAbove) {
-              lastAvailableAbove = availableAbove;
+            if (availableAbove !== prevMetrics.availableAbove) {
+              prevMetrics.availableAbove = availableAbove;
               rootStyle.setProperty('--studio-dock-available-above', `${availableAbove}px`);
             }
             if (metricsChanged) {
@@ -499,7 +518,6 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       if (dockShellRef.current) {
         observer?.observe(dockShellRef.current);
       }
-      observer?.observe(document.documentElement);
       node.addEventListener('animationend', updateDockMetrics);
       window.addEventListener('resize', updateDockMetrics, { passive: true });
       window.addEventListener('orientationchange', updateDockMetrics, { passive: true });
@@ -600,7 +618,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
             onClick={onToggleMinimized}
             aria-label="Expand Kiosk"
             title="Expand Kiosk (M)"
-            className={`pointer-events-auto m3-dock-enter inline-flex items-center gap-2.5 max-w-[96vw] min-h-[48px] h-12 px-6 rounded-full border backdrop-blur-2xl text-xs font-semibold tracking-tight whitespace-nowrap m3-spring transition-[border-radius,background-color,transform,box-shadow] duration-200 hover:scale-[1.02] active:scale-[0.96] active:rounded-[16px] studio-focus-ring ${dockSurface}`}
+            className={`pointer-events-auto m3-dock-enter inline-flex items-center gap-2.5 max-w-[96vw] min-h-[48px] h-12 px-6 rounded-full border backdrop-blur-lg text-xs font-semibold tracking-tight whitespace-nowrap m3-spring transition-[border-radius,background-color,transform,box-shadow] duration-200 hover:scale-[1.02] active:scale-[0.96] active:rounded-[16px] studio-focus-ring ${dockSurface}`}
           >
             <SlidersHorizontal className="w-4 h-4 shrink-0 opacity-85" aria-hidden="true" />
             <span>Kiosk</span>
@@ -652,7 +670,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
           aria-pressed={isSelected}
           aria-label={SCENE_STAGE_LABELS[scene]}
           title={`${SCENE_STAGE_LABELS[scene]}${shortcutHint}`}
-          className={`relative before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-0.5 inline-flex items-center justify-center h-8 text-xs font-semibold shrink-0 m3-spring transition-[border-radius,background-color,color,transform,padding,box-shadow] duration-200 active:scale-[0.93] studio-focus-ring ${connectedRadius} ${
+          className={`relative before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-0.5 inline-flex items-center justify-center h-8 text-xs font-semibold shrink-0 m3-spring transition-[border-radius,background-color,color,transform,box-shadow] duration-200 active:scale-[0.93] studio-focus-ring ${connectedRadius} ${
             isCompactSceneList
               ? isNumericLabel
                 ? isSelected
@@ -703,7 +721,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <nav
                 ref={setDockElement}
                 aria-label="Kiosk controls"
-                className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border backdrop-blur-2xl p-1 sm:p-1.5 ${dockSurface}`}
+                className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border backdrop-blur-lg p-1 sm:p-1.5 ${dockSurface}`}
               >
                 {hasLoadedCornerTextRef.current && (
                   <Suspense fallback={null}>
@@ -781,6 +799,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-mobile-panel-trigger="scene"
+                onPointerEnter={prefetchMobileControlPopover}
+                onFocus={prefetchMobileControlPopover}
                 onClick={() => onToggleMobilePanel('scene')}
                 aria-expanded={activeMobilePanel === 'scene'}
                 aria-controls="studio-mobile-scene-panel"
@@ -814,6 +834,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-mobile-panel-trigger="backdrop"
+                onPointerEnter={prefetchMobileControlPopover}
+                onFocus={prefetchMobileControlPopover}
                 onClick={() => onToggleMobilePanel('backdrop')}
                 aria-expanded={activeMobilePanel === 'backdrop'}
                 aria-controls="studio-mobile-backdrop-panel"
@@ -859,6 +881,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-mobile-panel-trigger="bezel"
+                onPointerEnter={prefetchMobileControlPopover}
+                onFocus={prefetchMobileControlPopover}
                 onClick={() => onToggleMobilePanel('bezel')}
                 aria-expanded={activeMobilePanel === 'bezel'}
                 aria-controls="studio-mobile-bezel-panel"
@@ -883,6 +907,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-mobile-panel-trigger="scale"
+                onPointerEnter={prefetchMobileControlPopover}
+                onFocus={prefetchMobileControlPopover}
                 onClick={() => onToggleMobilePanel('scale')}
                 aria-expanded={activeMobilePanel === 'scale'}
                 aria-controls="studio-mobile-scale-panel"
@@ -901,6 +927,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-url-popover-trigger="true"
+                onPointerEnter={prefetchUrlPopover}
+                onFocus={prefetchUrlPopover}
                 onClick={onToggleUrlPopover}
                 aria-expanded={urlPopoverOpen}
                 aria-controls="studio-url-popover"
@@ -919,6 +947,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-asset-tray-trigger="true"
+                onPointerEnter={prefetchAssetTray}
+                onFocus={prefetchAssetTray}
                 onClick={onToggleAssetTray}
                 aria-expanded={assetTrayOpen}
                 aria-controls="studio-asset-tray"
@@ -963,6 +993,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-mobile-panel-trigger="more"
+                onPointerEnter={prefetchMobileControlPopover}
+                onFocus={prefetchMobileControlPopover}
                 onClick={() => onToggleMobilePanel('more')}
                 aria-expanded={activeMobilePanel === 'more' || cornerTextPopoverOpen}
                 aria-controls={
@@ -1025,7 +1057,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
         <nav
           ref={setDockElement}
           aria-label="Kiosk controls"
-          className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-16px)] sm:max-w-[calc(100vw-24px)] lg:max-w-[calc(100vw-32px)] rounded-full border backdrop-blur-2xl p-1.5 ${dockSurface}`}
+          className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-16px)] sm:max-w-[calc(100vw-24px)] lg:max-w-[calc(100vw-32px)] rounded-full border backdrop-blur-lg p-1.5 ${dockSurface}`}
         >
           {hasLoadedCornerTextRef.current && (
             <Suspense fallback={null}>
@@ -1334,6 +1366,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 <button
                   type="button"
                   data-corner-text-trigger="true"
+                  onPointerEnter={prefetchCornerTextPopover}
+                  onFocus={prefetchCornerTextPopover}
                   onClick={onToggleCornerTextPopover}
                   aria-expanded={cornerTextPopoverOpen}
                   aria-controls="studio-corner-text-popover"
@@ -1364,6 +1398,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 <button
                   type="button"
                   data-url-popover-trigger="true"
+                  onPointerEnter={prefetchUrlPopover}
+                  onFocus={prefetchUrlPopover}
                   onClick={onToggleUrlPopover}
                   aria-expanded={urlPopoverOpen}
                   aria-controls="studio-url-popover"
@@ -1389,6 +1425,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               <button
                 type="button"
                 data-asset-tray-trigger="true"
+                onPointerEnter={prefetchAssetTray}
+                onFocus={prefetchAssetTray}
                 onClick={onToggleAssetTray}
                 aria-expanded={assetTrayOpen}
                 aria-controls="studio-asset-tray"

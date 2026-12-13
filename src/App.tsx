@@ -1,4 +1,14 @@
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Upload } from 'lucide-react';
 import type { MobileControlPanelId } from './components/controls/MobileControlPopover';
 import { ScreenshotButton } from './components/controls/ScreenshotButton';
@@ -9,7 +19,12 @@ import { StudioToastHost, StudioToastHostHandle } from './components/StudioToast
 import { useStudioShortcuts } from './hooks/useStudioShortcuts';
 import { useViewportScale } from './hooks/useViewportScale';
 import { useVisualViewport } from './hooks/useVisualViewport';
-import { FrameOverride, UploadedAsset } from './types/assets';
+import {
+  captureDataTransferSnapshot,
+  FrameOverride,
+  MAX_UPLOAD_ASSETS,
+  UploadedAsset,
+} from './types/assets';
 import {
   AngleSceneId,
   BACKGROUND_PRESETS,
@@ -46,11 +61,6 @@ import {
   THEME_SCENES,
   WaveSceneId,
 } from './types/studio';
-import {
-  extractImageFilesFromDataTransfer,
-  MAX_UPLOAD_ASSETS,
-  prepareUploadedAssetsBatch,
-} from './utils/assetFiles';
 import { resetFreefallStore, setFreefallInteracting } from './utils/freefallStore';
 import {
   DEFAULT_STUDIO_SETTINGS,
@@ -179,14 +189,16 @@ export function App() {
 
   const activeTheme: StudioThemeId = getThemeForScene(activeScene);
   const activeThemeScenes = THEME_SCENES[activeTheme];
+  const deferredScene = useDeferredValue(activeScene);
   const {
     fitScale,
     nativePhoneScreen,
     responsiveGrid,
     responsiveCharismaWave,
     responsiveHourglass,
+    responsiveScribe,
   } = useViewportScale(
-    activeScene,
+    deferredScene,
     stageViewportRef,
     isCapturing
   );
@@ -295,6 +307,7 @@ export function App() {
         return;
       }
 
+      const { prepareUploadedAssetsBatch } = await import('./utils/assetFiles');
       const { prepared, failedCount } = await prepareUploadedAssetsBatch(files, 4);
 
       if (!isMountedRef.current) {
@@ -939,7 +952,9 @@ export function App() {
       setIsWindowDragOver(false);
       if (!hasFilePayload(event.dataTransfer)) return;
       event.preventDefault();
-      const { files, rejectedCount } = await extractImageFilesFromDataTransfer(event.dataTransfer);
+      const snapshot = captureDataTransferSnapshot(event.dataTransfer);
+      const { extractImageFilesFromSnapshot } = await import('./utils/assetFiles');
+      const { files, rejectedCount } = await extractImageFilesFromSnapshot(snapshot);
       if (!isMountedRef.current) return;
       if (files.length > 0 || rejectedCount > 0) {
         await addPreparedFiles(files, rejectedCount, selectedFrameIndex ?? 1);
@@ -972,7 +987,7 @@ export function App() {
     [fitScale]
   );
 
-  const isEdgeBleedScene = activeScene === 20 || activeScene === 'wave-20';
+  const isEdgeBleedScene = deferredScene === 20 || deferredScene === 'wave-20';
   const isFreefallPanelVisible =
     activeTheme === 'freefall' &&
     freefallPanelOpen &&
@@ -1009,7 +1024,7 @@ export function App() {
             left: 'calc(1.5rem + env(safe-area-inset-left, 0px))',
             color: cornerTextColor,
           }}
-          className={`pointer-events-none fixed z-20 max-w-[min(68vw,560px)] select-none font-semibold tracking-[-0.025em] leading-[1.15] break-words transition-colors duration-200 ${
+          className={`pointer-events-none fixed z-20 max-w-[min(calc(100vw-8.75rem),560px)] select-none font-semibold tracking-[-0.025em] leading-[1.15] break-words transition-colors duration-200 ${
             cornerTextSize === 'sm'
               ? 'text-base sm:text-lg'
               : cornerTextSize === 'lg'
@@ -1038,7 +1053,7 @@ export function App() {
       <StudioErrorBoundary onResetSettings={handleRecoverResetSettings}>
         <main
           ref={stageViewportRef}
-          aria-label={SCENE_STAGE_LABELS[activeScene]}
+          aria-label={SCENE_STAGE_LABELS[deferredScene]}
           className={`relative isolate z-0 flex-1 min-h-0 w-full flex flex-col items-center justify-center select-none overflow-hidden ${
             isCapturing || isEdgeBleedScene ? '' : 'studio-stage-clearance'
           }`}
@@ -1050,17 +1065,18 @@ export function App() {
                 data-capturing={isCapturing ? 'true' : undefined}
                 style={stageFitScaleStyle}
                 className={`studio-stage-scaler ${
-                  responsiveGrid || responsiveCharismaWave || responsiveHourglass
+                  responsiveGrid || responsiveCharismaWave || responsiveHourglass || responsiveScribe
                     ? 'flex items-center justify-center'
-                    : SCENE_LAYOUT_CLASSES[activeScene]
+                    : SCENE_LAYOUT_CLASSES[deferredScene]
                 }`}
               >
                 <StageComposition
-                  activeScene={activeScene}
+                  activeScene={deferredScene}
                   nativePhoneScreen={nativePhoneScreen}
                   responsiveGrid={responsiveGrid}
                   responsiveCharismaWave={responsiveCharismaWave}
                   responsiveHourglass={responsiveHourglass}
+                  responsiveScribe={responsiveScribe}
                   showBezel={showBezel}
                   bezelFinish={bezelFinish}
                   backgroundTone={backgroundTone}

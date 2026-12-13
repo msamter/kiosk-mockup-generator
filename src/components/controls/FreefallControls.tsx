@@ -262,7 +262,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
               'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 10px))',
           } as React.CSSProperties
         }
-        className={`m3-menu-enter fixed z-30 bottom-[var(--freefall-mobile-bottom)] inset-x-0 mx-auto w-[min(94vw,360px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px))] overflow-y-auto overscroll-contain min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:bottom-auto min-[1025px]:right-5 min-[1025px]:top-1/2 min-[1025px]:-translate-y-1/2 min-[1025px]:w-[272px] min-[1025px]:max-h-[calc(min(100dvh,var(--app-viewport-height,100dvh))-160px)] rounded-[24px] border backdrop-blur-2xl p-3.5 select-none ${
+        className={`m3-menu-enter fixed z-30 bottom-[var(--freefall-mobile-bottom)] inset-x-0 mx-auto w-[min(94vw,360px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px))] overflow-y-auto overscroll-contain min-[1025px]:inset-x-auto min-[1025px]:mx-0 min-[1025px]:bottom-auto min-[1025px]:right-5 min-[1025px]:top-1/2 min-[1025px]:-translate-y-1/2 min-[1025px]:w-[272px] min-[1025px]:max-h-[calc(min(100dvh,var(--app-viewport-height,100dvh))-160px)] rounded-[24px] border backdrop-blur-lg p-3.5 select-none ${
           isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
         } ${surfaceClasses}`}
       >

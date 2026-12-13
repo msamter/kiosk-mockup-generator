@@ -88,6 +88,26 @@
   }
 }
 
+/* Landscape mobile phones & short split-screen windows: tighten vertical chrome margins without shrinking 44px tap targets */
+@media (max-height: 540px) {
+  .studio-stage-clearance {
+    padding-top: calc(46px + env(safe-area-inset-top, 0px));
+    padding-bottom: max(
+      calc(4.5rem + env(safe-area-inset-bottom, 0px) + var(--app-viewport-bottom-offset, 0px)),
+      calc(var(--studio-dock-top-offset, 64px) + 0.5rem)
+    );
+  }
+
+  .studio-dock-shell {
+    bottom: 0.625rem !important;
+  }
+
+  .studio-top-actions {
+    top: 0.625rem !important;
+    right: 0.75rem !important;
+  }
+}
+
 /* Strictly neutral studio transparency grid */
 .studio-checkerboard {
   background-color: #efefef;

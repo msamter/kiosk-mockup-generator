@@ -283,7 +283,7 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
             bottom:
               'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 10px))',
           }}
-          className={`m3-menu-enter origin-bottom fixed z-[55] inset-x-0 mx-auto w-fit max-w-[calc(100vw-24px)] rounded-[22px] border backdrop-blur-2xl p-1.5 ${panelSurface}`}
+          className={`m3-menu-enter origin-bottom fixed z-[55] inset-x-0 mx-auto w-fit max-w-[calc(100vw-24px)] rounded-[22px] border backdrop-blur-lg p-1.5 ${panelSurface}`}
         >
           <div
             className="flex flex-nowrap items-center justify-center gap-1 overflow-x-auto no-scrollbar overscroll-x-contain"
@@ -400,7 +400,7 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
           bottom:
             'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 10px))',
         }}
-        className={`m3-menu-enter origin-bottom fixed z-[55] inset-x-0 mx-auto w-[min(94vw,380px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px),320px)] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-2xl p-3.5 ${
+        className={`m3-menu-enter origin-bottom fixed z-[55] inset-x-0 mx-auto w-[min(94vw,380px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px),320px)] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-lg p-3.5 ${
           isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
         } ${panelSurface}`}
       >

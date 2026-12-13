@@ -18,9 +18,10 @@ function readVisibleViewport(): VisibleViewportMetrics {
   const clientWidth = docEl.clientWidth > 0 ? docEl.clientWidth : layoutWidth;
   const clientHeight = docEl.clientHeight > 0 ? docEl.clientHeight : layoutHeight;
   const vv = window.visualViewport;
-  const vvTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
-  const vvWidth = vv && vv.width > 0 ? vv.width : layoutWidth;
-  const vvHeight = vv && vv.height > 0 ? vv.height : layoutHeight;
+  const isPinchZoomed = Boolean(vv && Number.isFinite(vv.scale) && vv.scale > 1.01);
+  const vvTop = vv && !isPinchZoomed ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+  const vvWidth = vv && !isPinchZoomed && vv.width > 0 ? vv.width : layoutWidth;
+  const vvHeight = vv && !isPinchZoomed && vv.height > 0 ? vv.height : layoutHeight;
 
   const visibleWidth = Math.max(240, Math.round(Math.min(layoutWidth, clientWidth, vvWidth)));
   const visibleHeight = Math.max(240, Math.round(Math.min(layoutHeight, clientHeight, vvHeight)));
@@ -77,7 +78,9 @@ export function useVisualViewport(): void {
     const syncViewport = () => {
       cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        if (window.scrollY !== 0 || window.scrollX !== 0) {
+        const vv = window.visualViewport;
+        const isPinchZoomed = Boolean(vv && Number.isFinite(vv.scale) && vv.scale > 1.01);
+        if (!isPinchZoomed && (window.scrollY !== 0 || window.scrollX !== 0)) {
           window.scrollTo(0, 0);
         }
         applyViewportCssVars(readVisibleViewport());

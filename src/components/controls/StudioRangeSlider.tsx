@@ -131,7 +131,7 @@ export const StudioRangeSlider: React.FC<StudioRangeSliderProps> = React.memo(
 
     return (
       <div
-        className={`group/slider relative flex items-center min-h-[44px] h-11 shrink-0 select-none ${widthClassName}`}
+        className={`group/slider relative flex items-center min-h-[44px] h-11 shrink-0 select-none [contain:layout_style] ${widthClassName}`}
       >
         {/* Expressive active pill track (left of handle gap) */}
         <span

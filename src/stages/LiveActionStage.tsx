@@ -667,6 +667,7 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
             alt={config.alt}
             width={LIVE_ACTION_CANVAS_WIDTH}
             height={LIVE_ACTION_CANVAS_HEIGHT}
+            fetchPriority="high"
             decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
@@ -725,6 +726,7 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
               onToggleOverrideFit={onToggleOverrideFit}
               onClearOverride={onClearOverride}
               onOpenAssetTray={onOpenAssetTray}
+              suppressOuterShadow
             />
           </div>
         ))}

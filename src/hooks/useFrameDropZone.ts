@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { extractImageFilesFromDataTransfer } from '../utils/assetFiles';
+import { captureDataTransferSnapshot } from '../types/assets';
 
 interface UseFrameDropZoneOptions {
   frameIndex: number;
@@ -98,7 +98,9 @@ export function useFrameDropZone({
         return;
       }
 
-      const { files, rejectedCount } = await extractImageFilesFromDataTransfer(event.dataTransfer);
+      const snapshot = captureDataTransferSnapshot(event.dataTransfer);
+      const { extractImageFilesFromSnapshot } = await import('../utils/assetFiles');
+      const { files, rejectedCount } = await extractImageFilesFromSnapshot(snapshot);
       if (!isMountedRef.current) return;
       if (files.length > 0 || rejectedCount > 0) {
         onDropFilesOnFrame(frameIndex, files, rejectedCount);
