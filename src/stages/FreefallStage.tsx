@@ -101,8 +101,11 @@ const BEZEL_DEPTH_PX = 38;
 const BEZEL_HALF_DEPTH_PX = BEZEL_DEPTH_PX / 2; // 19px
 const BEZEL_CORNER_RADIUS_PX = 47;
 const BEZEL_SLICE_DEPTHS: readonly number[] = Array.from(
-  { length: 25 },
-  (_, i) => BEZEL_HALF_DEPTH_PX - 1 - i * 1.5 // +18px down to -18px in 1.5px increments
+  { length: 17 },
+  (_, i) => BEZEL_HALF_DEPTH_PX - 1 - i * 2.25 // +18px down to -18px in 2.25px increments
+);
+const BEZEL_INTERACTING_SLICE_DEPTHS: readonly number[] = BEZEL_SLICE_DEPTHS.filter(
+  (_, i) => i % 2 === 0
 );
 
 // Sleek smoked-glass slab thickness when bezel is toggled off
@@ -219,12 +222,36 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
     const rotationRef = useRef(rotation);
     rotationRef.current = rotation;
     const dragCleanupRef = useRef<(() => void) | null>(null);
+    const suppressNextClickRef = useRef(false);
+    const suppressClickTimerRef = useRef<number | null>(null);
 
     useEffect(() => {
       return () => {
         dragCleanupRef.current?.();
         dragCleanupRef.current = null;
+        if (suppressClickTimerRef.current !== null) {
+          window.clearTimeout(suppressClickTimerRef.current);
+          suppressClickTimerRef.current = null;
+        }
       };
+    }, []);
+
+    useEffect(() => {
+      if (!isCapturing) return;
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    }, [isCapturing]);
+
+    const handleStageClickCapture = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+      if (suppressNextClickRef.current) {
+        suppressNextClickRef.current = false;
+        if (suppressClickTimerRef.current !== null) {
+          window.clearTimeout(suppressClickTimerRef.current);
+          suppressClickTimerRef.current = null;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+      }
     }, []);
 
     const handleStagePointerDown = useCallback(
@@ -233,7 +260,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
         if (event.button !== 0 && event.pointerType === 'mouse') return;
 
         const target = event.target as HTMLElement | null;
-        if (target?.closest('button, a, input, textarea, select, iframe')) {
+        if (target?.closest('a, input, textarea, select, iframe')) {
           return;
         }
 
@@ -259,7 +286,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
           const dy = moveEvent.clientY - startY;
 
           if (!hasMoved) {
-            if (Math.hypot(dx, dy) < 5) return;
+            if (Math.hypot(dx, dy) < 6) return;
             hasMoved = true;
             onInteractingChange(true);
           }
@@ -292,6 +319,14 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
           }
           if (hasMoved) {
             hasMoved = false;
+            suppressNextClickRef.current = true;
+            if (suppressClickTimerRef.current !== null) {
+              window.clearTimeout(suppressClickTimerRef.current);
+            }
+            suppressClickTimerRef.current = window.setTimeout(() => {
+              suppressNextClickRef.current = false;
+              suppressClickTimerRef.current = null;
+            }, 300);
             onInteractingChange(false);
           }
           window.removeEventListener('pointermove', handlePointerMove);
@@ -326,7 +361,11 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
 
     const frontDepth = showBezel ? BEZEL_HALF_DEPTH_PX : FRAMELESS_HALF_DEPTH_PX;
     const backDepth = -frontDepth;
-    const sliceDepths = showBezel ? BEZEL_SLICE_DEPTHS : FRAMELESS_SLICE_DEPTHS;
+    const sliceDepths = showBezel
+      ? isInteracting
+        ? BEZEL_INTERACTING_SLICE_DEPTHS
+        : BEZEL_SLICE_DEPTHS
+      : FRAMELESS_SLICE_DEPTHS;
     const sliceRadius = showBezel ? `${BEZEL_CORNER_RADIUS_PX}px` : '32px';
 
     // Procedural HDRI studio light rig evaluated against live 3D face normals (zero texture allocations)
@@ -340,11 +379,14 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
         ),
       [rotation.x, rotation.y, rotation.z, bezelFinish, backgroundTone, isTransparentBackdrop]
     );
+    const isRearVisible = lighting.frontFacingZ <= 0.12;
+    const isFrontGlassVisible = lighting.frontFacingZ >= -0.12;
     const transformStr = `rotateZ(${rotation.z}deg) rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`;
 
     return (
       <div
         onPointerDown={handleStagePointerDown}
+        onClickCapture={handleStageClickCapture}
         style={{
           perspective: '1500px',
           perspectiveOrigin: '50% 50%',
@@ -372,10 +414,26 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
             isInteracting ? 'relative' : 'relative transition-transform duration-300 ease-out'
           }
         >
+          {/* GPU-composited directional drop shadow plane (avoids per-frame 62px box-shadow re-rasterization) */}
+          {!(isTransparentBackdrop && isCapturing) && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: sliceRadius,
+                backgroundColor: '#000000',
+                opacity: lighting.castShadowOffset.alpha,
+                filter: 'blur(34px)',
+                transform: `translate3d(${lighting.castShadowOffset.x}px, ${lighting.castShadowOffset.y}px, ${backDepth - 4}px)`,
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+
           {/* Seamless CNC-chamfered chassis core slices (fills all 4 rounded corners solidly at every viewing angle) */}
           {sliceDepths.map((depth, sliceIdx) => {
             const isOuterChamfer = sliceIdx === 0 || sliceIdx === sliceDepths.length - 1;
-            const isRearmost = sliceIdx === sliceDepths.length - 1;
             const sliceBg = showBezel
               ? isOuterChamfer
                 ? `${lighting.chamferReflectionBackground}, ${palette.chamferBg}`
@@ -394,10 +452,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
                   inset: 0,
                   borderRadius: sliceRadius,
                   background: sliceBg,
-                  boxShadow:
-                    isRearmost && !(isTransparentBackdrop && isCapturing)
-                      ? `inset 0 0 0 1px ${edgeColor}, ${lighting.castShadow}`
-                      : `inset 0 0 0 1px ${edgeColor}`,
+                  boxShadow: `inset 0 0 0 1px ${edgeColor}`,
                   transform: `translateZ(${depth}px)`,
                   pointerEvents: 'none',
                 }}
@@ -652,7 +707,8 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
             </>
           )}
 
-          {/* Sculpted rear frosted-glass backplate with model-authentic 3D camera array */}
+          {/* Sculpted rear frosted-glass backplate with model-authentic 3D camera array (culled when front-facing) */}
+          {isRearVisible && (
           <div
             aria-hidden="true"
             style={{
@@ -894,6 +950,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
                 </>
               ))}
           </div>
+          )}
 
           {/* Front interactive smartphone face with calibrated HDRI sapphire clearcoat & bezel rim reflection */}
           <div
@@ -921,19 +978,22 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
               onClearOverride={onClearOverride}
               onOpenAssetTray={onOpenAssetTray}
               hideSideButtons
+              suppressOuterShadow
               frontCutout={isPixel11Pro ? 'punch-hole' : 'compact-island'}
             />
 
             {/* HDRI studio clearcoat softbox reflection + directional metallic bezel rim highlight */}
-            <div
-              aria-hidden="true"
-              style={{
-                borderRadius: sliceRadius,
-                background: lighting.frontGlassBackground,
-                boxShadow: showBezel ? lighting.frontBezelRimShadow : undefined,
-              }}
-              className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
-            />
+            {isFrontGlassVisible && (
+              <div
+                aria-hidden="true"
+                style={{
+                  borderRadius: sliceRadius,
+                  background: lighting.frontGlassBackground,
+                  boxShadow: showBezel ? lighting.frontBezelRimShadow : undefined,
+                }}
+                className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+              />
+            )}
           </div>
         </div>
       </div>

@@ -230,6 +230,12 @@ function chunkBalancedRows<T>(items: readonly T[], maxCols: number): T[][] {
   return rows;
 }
 
+function quantizeFitScale(rawScale: number): number {
+  if (!Number.isFinite(rawScale)) return 1;
+  if (rawScale >= 0.992) return 1;
+  return Math.max(0.1, Math.round((Math.floor(rawScale * 30) / 30) * 10000) / 10000);
+}
+
 function computeMobilePortraitGrid(
   count: number,
   availableWidth: number,
@@ -259,11 +265,8 @@ function computeMobilePortraitGrid(
     }
   }
 
-  const snappedScale =
-    bestScale >= 0.992 ? 1 : Math.max(0.1, Math.floor(bestScale * 30) / 30);
-
   return {
-    fitScale: snappedScale,
+    fitScale: quantizeFitScale(bestScale),
     nativePhoneScreen: null,
     responsiveGrid: {
       columns: bestCols,
@@ -354,7 +357,7 @@ function computeMobilePortraitStack(
   }
 
   return {
-    fitScale: bestScale,
+    fitScale: quantizeFitScale(bestScale),
     nativePhoneScreen: null,
     responsiveGrid: null,
     responsiveCharismaWave: bestResult,
@@ -432,7 +435,7 @@ function computeMobilePortraitWave(
   }
 
   return {
-    fitScale: bestScale,
+    fitScale: quantizeFitScale(bestScale),
     nativePhoneScreen: null,
     responsiveGrid: null,
     responsiveCharismaWave: bestResult,
@@ -479,7 +482,7 @@ function computeMobilePortraitHourglass(
   }
 
   return {
-    fitScale: bestScale,
+    fitScale: quantizeFitScale(bestScale),
     nativePhoneScreen: null,
     responsiveGrid: null,
     responsiveCharismaWave: null,
@@ -519,7 +522,9 @@ function readSafeStageDimensions(
   const defaultDockTopOffset = winW < 640 ? 76 : 82;
   const defaultBottomPad = winW < 640 ? 16 : 20;
 
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
+  // Skip forced getComputedStyle reads before the stage container has mounted;
+  // useEffect triggers an exact post-mount measurement on the next frame.
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !container) {
     return {
       width: winW,
       height: Math.max(160, winH - defaultTopChrome - (defaultDockTopOffset + defaultBottomPad)),
@@ -537,13 +542,14 @@ function readSafeStageDimensions(
   const viewportBottomOffset =
     parseFloat(rootStyle.getPropertyValue('--app-viewport-bottom-offset')) || 0;
 
-  // Read browser-resolved safe-area-inset-bottom + viewport bottom offset from the dock shell
+  // Read browser-resolved safe-area-inset-bottom + viewport bottom offset in a single style lookup
   const dockShellEl = document.querySelector<HTMLElement>('[data-studio-dock-shell="true"]');
-  const dockShellBottomPad = dockShellEl
-    ? parseFloat(window.getComputedStyle(dockShellEl).paddingBottom) || 0
+  const dockShellStyle = dockShellEl ? window.getComputedStyle(dockShellEl) : null;
+  const dockShellBottomPad = dockShellStyle
+    ? parseFloat(dockShellStyle.paddingBottom) || 0
     : viewportBottomOffset;
-  const dockShellBottomGap = dockShellEl
-    ? parseFloat(window.getComputedStyle(dockShellEl).bottom) || (winW < 640 ? 20 : 24)
+  const dockShellBottomGap = dockShellStyle
+    ? parseFloat(dockShellStyle.bottom) || (winW < 640 ? 20 : 24)
     : winW < 640
       ? 20
       : 24;
@@ -567,7 +573,7 @@ function readSafeStageDimensions(
   let containerWidth = winW;
   let containerHeight = winH;
 
-  if (container && container.clientWidth > 0 && container.clientHeight > 0) {
+  if (container.clientWidth > 0 && container.clientHeight > 0) {
     const computed = window.getComputedStyle(container);
     padX = (parseFloat(computed.paddingLeft) || 0) + (parseFloat(computed.paddingRight) || 0);
     computedPadTop = parseFloat(computed.paddingTop) || 0;
@@ -589,9 +595,7 @@ function readSafeStageDimensions(
   const nextWidth = Math.max(200, Math.round(Math.min(containerWidth, winW) - padX));
   const nextHeight = Math.max(
     160,
-    container && container.clientHeight > 0
-      ? Math.min(containerInnerH, viewportSafeH)
-      : viewportSafeH
+    container.clientHeight > 0 ? Math.min(containerInnerH, viewportSafeH) : viewportSafeH
   );
 
   return {
@@ -760,15 +764,8 @@ export function useViewportScale(
       lockup.fitMode === 'cover'
         ? Math.min(1, Math.max(availableWidth / lockup.width, availableHeight / lockup.height))
         : Math.min(1, availableWidth / lockup.width, availableHeight / lockup.height);
-    // Quantize downscale factors to 1/30 increments (360*k/30 = 12k, 780*k/30 = 26k: exact even pixels)
-    // so scaled cross-origin iframes align cleanly to the physical pixel grid instead of subpixel offsets.
-    const safeScale = Number.isFinite(rawScale)
-      ? rawScale >= 0.992
-        ? 1
-        : Math.max(0.1, Math.round((Math.floor(rawScale * 30) / 30) * 10000) / 10000)
-      : 1;
     return {
-      fitScale: safeScale,
+      fitScale: quantizeFitScale(rawScale),
       nativePhoneScreen: null,
       responsiveGrid: null,
       responsiveCharismaWave: null,

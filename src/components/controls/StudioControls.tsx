@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   CaseSensitive,
@@ -37,11 +37,19 @@ import {
   loadPersistedScalePercent,
   savePersistedScalePercent,
 } from '../../utils/studioStorage';
-import { CornerTextPopover } from './CornerTextPopover';
-import { MobileControlPanelId, MobileControlPopover } from './MobileControlPopover';
+import type { MobileControlPanelId } from './MobileControlPopover';
 import { StudioRangeSlider } from './StudioRangeSlider';
 import { ThemeDropdown } from './ThemeDropdown';
-import { UrlPopover } from './UrlPopover';
+
+const CornerTextPopover = lazy(() =>
+  import('./CornerTextPopover').then((m) => ({ default: m.CornerTextPopover }))
+);
+const MobileControlPopover = lazy(() =>
+  import('./MobileControlPopover').then((m) => ({ default: m.MobileControlPopover }))
+);
+const UrlPopover = lazy(() =>
+  import('./UrlPopover').then((m) => ({ default: m.UrlPopover }))
+);
 
 const COMPACT_DOCK_BREAKPOINT_QUERY = '(max-width: 1024px)';
 
@@ -406,6 +414,12 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
     onToggleMinimized,
   }) => {
     const isCompactDockViewport = useIsCompactDockViewport();
+    const hasLoadedCornerTextRef = useRef(false);
+    const hasLoadedUrlPopoverRef = useRef(false);
+    const hasLoadedMobilePopoverRef = useRef(false);
+    if (cornerTextPopoverOpen) hasLoadedCornerTextRef.current = true;
+    if (urlPopoverOpen) hasLoadedUrlPopoverRef.current = true;
+    if (activeMobilePanel !== null) hasLoadedMobilePopoverRef.current = true;
 
     useEffect(() => {
       if (!isCompactDockViewport && activeMobilePanel !== null) {
@@ -691,53 +705,65 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 aria-label="Kiosk controls"
                 className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border backdrop-blur-2xl p-1 sm:p-1.5 ${dockSurface}`}
               >
-                <CornerTextPopover
-                  isOpen={cornerTextPopoverOpen}
-                  text={cornerText}
-                  size={cornerTextSize}
-                  tone={cornerTextTone}
-                  isLightSurface={isLightSurface}
-                  onChangeText={onChangeCornerText}
-                  onChangeSize={onChangeCornerTextSize}
-                  onChangeTone={onChangeCornerTextTone}
-                  onClearText={onClearCornerText}
-                  onClose={onCloseCornerTextPopover}
-                />
-                <UrlPopover
-                  isOpen={urlPopoverOpen}
-                  activeUrl={customUrl}
-                  isLightSurface={isLightSurface}
-                  onApplyUrl={onApplyCustomUrl}
-                  onClearUrl={onClearCustomUrl}
-                  onClose={onCloseUrlPopover}
-                />
-                <MobileControlPopover
-                  activePanel={activeMobilePanel}
-                  activeTheme={activeTheme}
-                  activeScene={activeScene}
-                  backgroundTone={backgroundTone}
-                  isTransparentBackdrop={isTransparentBackdrop}
-                  showBezel={showBezel}
-                  bezelFinish={bezelFinish}
-                  scalePercent={scalePercent}
-                  assetCount={assetCount}
-                  cornerText={cornerText}
-                  isLightSurface={isLightSurface}
-                  onSelectScene={onSelectScene}
-                  onToggleTransparentBackdrop={onToggleTransparentBackdrop}
-                  onSelectBackgroundTone={onSelectBackgroundTone}
-                  onToggleBezel={onToggleBezel}
-                  onSelectBezelFinish={onSelectBezelFinish}
-                  onScaleChange={handleScaleChange}
-                  onScalePointerDown={handleScalePointerDown}
-                  onResetScale={handleResetScale}
-                  onOpenScalePanel={handleOpenScalePanel}
-                  onToggleCornerTextPopover={onToggleCornerTextPopover}
-                  onToggleAssetTray={onToggleAssetTray}
-                  onResetFrames={onResetFrames}
-                  onReloadFrames={onReloadFrames}
-                  onClose={onCloseMobilePanel}
-                />
+                {hasLoadedCornerTextRef.current && (
+                  <Suspense fallback={null}>
+                    <CornerTextPopover
+                      isOpen={cornerTextPopoverOpen}
+                      text={cornerText}
+                      size={cornerTextSize}
+                      tone={cornerTextTone}
+                      isLightSurface={isLightSurface}
+                      onChangeText={onChangeCornerText}
+                      onChangeSize={onChangeCornerTextSize}
+                      onChangeTone={onChangeCornerTextTone}
+                      onClearText={onClearCornerText}
+                      onClose={onCloseCornerTextPopover}
+                    />
+                  </Suspense>
+                )}
+                {hasLoadedUrlPopoverRef.current && (
+                  <Suspense fallback={null}>
+                    <UrlPopover
+                      isOpen={urlPopoverOpen}
+                      activeUrl={customUrl}
+                      isLightSurface={isLightSurface}
+                      onApplyUrl={onApplyCustomUrl}
+                      onClearUrl={onClearCustomUrl}
+                      onClose={onCloseUrlPopover}
+                    />
+                  </Suspense>
+                )}
+                {hasLoadedMobilePopoverRef.current && (
+                  <Suspense fallback={null}>
+                    <MobileControlPopover
+                      activePanel={activeMobilePanel}
+                      activeTheme={activeTheme}
+                      activeScene={activeScene}
+                      backgroundTone={backgroundTone}
+                      isTransparentBackdrop={isTransparentBackdrop}
+                      showBezel={showBezel}
+                      bezelFinish={bezelFinish}
+                      scalePercent={scalePercent}
+                      assetCount={assetCount}
+                      cornerText={cornerText}
+                      isLightSurface={isLightSurface}
+                      onSelectScene={onSelectScene}
+                      onToggleTransparentBackdrop={onToggleTransparentBackdrop}
+                      onSelectBackgroundTone={onSelectBackgroundTone}
+                      onToggleBezel={onToggleBezel}
+                      onSelectBezelFinish={onSelectBezelFinish}
+                      onScaleChange={handleScaleChange}
+                      onScalePointerDown={handleScalePointerDown}
+                      onResetScale={handleResetScale}
+                      onOpenScalePanel={handleOpenScalePanel}
+                      onToggleCornerTextPopover={onToggleCornerTextPopover}
+                      onToggleAssetTray={onToggleAssetTray}
+                      onResetFrames={onResetFrames}
+                      onReloadFrames={onReloadFrames}
+                      onClose={onCloseMobilePanel}
+                    />
+                  </Suspense>
+                )}
 
                 <div className="flex flex-nowrap items-center gap-0.5 sm:gap-1 max-w-full overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x rounded-full">
               {/* 1. Styles icon button */}
@@ -999,26 +1025,34 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
           aria-label="Kiosk controls"
           className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-16px)] sm:max-w-[calc(100vw-24px)] lg:max-w-[calc(100vw-32px)] rounded-full border backdrop-blur-2xl p-1.5 ${dockSurface}`}
         >
-          <CornerTextPopover
-            isOpen={cornerTextPopoverOpen}
-            text={cornerText}
-            size={cornerTextSize}
-            tone={cornerTextTone}
-            isLightSurface={isLightSurface}
-            onChangeText={onChangeCornerText}
-            onChangeSize={onChangeCornerTextSize}
-            onChangeTone={onChangeCornerTextTone}
-            onClearText={onClearCornerText}
-            onClose={onCloseCornerTextPopover}
-          />
-          <UrlPopover
-            isOpen={urlPopoverOpen}
-            activeUrl={customUrl}
-            isLightSurface={isLightSurface}
-            onApplyUrl={onApplyCustomUrl}
-            onClearUrl={onClearCustomUrl}
-            onClose={onCloseUrlPopover}
-          />
+          {hasLoadedCornerTextRef.current && (
+            <Suspense fallback={null}>
+              <CornerTextPopover
+                isOpen={cornerTextPopoverOpen}
+                text={cornerText}
+                size={cornerTextSize}
+                tone={cornerTextTone}
+                isLightSurface={isLightSurface}
+                onChangeText={onChangeCornerText}
+                onChangeSize={onChangeCornerTextSize}
+                onChangeTone={onChangeCornerTextTone}
+                onClearText={onClearCornerText}
+                onClose={onCloseCornerTextPopover}
+              />
+            </Suspense>
+          )}
+          {hasLoadedUrlPopoverRef.current && (
+            <Suspense fallback={null}>
+              <UrlPopover
+                isOpen={urlPopoverOpen}
+                activeUrl={customUrl}
+                isLightSurface={isLightSurface}
+                onApplyUrl={onApplyCustomUrl}
+                onClearUrl={onClearCustomUrl}
+                onClose={onCloseUrlPopover}
+              />
+            </Suspense>
+          )}
           <div className="flex flex-nowrap items-center gap-1.5 max-w-full">
             <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto 2xl:overflow-visible no-scrollbar overscroll-x-contain touch-pan-x rounded-full min-w-0">
               {/* 0. Far-left Material 3 Expressive Styles Dropdown */}

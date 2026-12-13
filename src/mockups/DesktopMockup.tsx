@@ -162,7 +162,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
       handleIframeError,
       triggerLocalReload,
     } = useIframeStatus(effectiveIframeSrc, reloadNonce);
-    const iframeKey = `${formFactor}-${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
+    const iframeKey = `${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
 
     const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useFrameDropZone({
       frameIndex,

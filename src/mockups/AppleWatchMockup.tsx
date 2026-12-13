@@ -136,7 +136,7 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
       handleIframeError,
       triggerLocalReload,
     } = useIframeStatus(effectiveIframeSrc, reloadNonce);
-    const iframeKey = `apple-watch-${frameIndex}-${screenWidthPx}x${screenHeightPx}-${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
+    const iframeKey = `apple-watch-${frameIndex}-${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
 
     const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useFrameDropZone({
       frameIndex,

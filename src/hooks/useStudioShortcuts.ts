@@ -15,8 +15,12 @@ function isEditableTarget(target: EventTarget | null): boolean {
   if (tagName === 'TEXTAREA' || tagName === 'SELECT') return true;
   if (tagName === 'INPUT') {
     const input = target as HTMLInputElement;
-    // Allow shortcuts when focus is on a range slider, but block text/url/search/number inputs
-    return input.type !== 'range' && input.type !== 'button' && input.type !== 'checkbox';
+    return (
+      input.type !== 'range' &&
+      input.type !== 'button' &&
+      input.type !== 'checkbox' &&
+      input.type !== 'radio'
+    );
   }
   return Boolean(target.closest('[contenteditable="true"]'));
 }
@@ -36,7 +40,13 @@ export function useStudioShortcuts({
     if (disabled) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
         return;
       }
 

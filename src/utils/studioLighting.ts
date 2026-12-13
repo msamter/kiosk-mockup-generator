@@ -279,6 +279,14 @@ export interface StudioLightingRig {
   readonly cameraPlateauHighlight: string;
   /** Grounded directional studio shadow (shifted opposite the key/overhead lights). */
   readonly castShadow: string;
+  /** Decomposed shadow offset & alpha for GPU-composited translate3d shadow planes. */
+  readonly castShadowOffset: {
+    readonly x: number;
+    readonly y: number;
+    readonly alpha: number;
+  };
+  /** World-space Z component of the front face normal (> 0 facing camera, < 0 facing away). */
+  readonly frontFacingZ: number;
   /** Subtle ambient studio dome glow behind the device (empty when transparent backdrop). */
   readonly ambientStageGlow: string;
 }
@@ -461,6 +469,12 @@ export function computeStudioLighting(
     lensGlintPosition,
     cameraPlateauHighlight,
     castShadow,
+    castShadowOffset: {
+      x: shadowX,
+      y: shadowY,
+      alpha: Number(fmt(shadowAlpha, 2)),
+    },
+    frontFacingZ: frontN.z,
     ambientStageGlow,
   };
 }

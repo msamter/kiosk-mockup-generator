@@ -17,6 +17,7 @@ const STUDIO_RECENT_URLS_KEY = 'kiosk:recent-urls:v1';
 const MAX_RECENT_URLS = 5;
 const SETTINGS_SAVE_DEBOUNCE_MS = 180;
 
+const VALID_SCENE_IDS = new Set<StudioPageId>(SCENE_FRAME_COUNTS);
 const VALID_BEZEL_FINISHES = new Set<BezelFinishId>(['black', 'grey', 'silver']);
 const VALID_CORNER_TEXT_SIZES = new Set<CornerTextSize>(['sm', 'md', 'lg']);
 const VALID_CORNER_TEXT_TONES = new Set<CornerTextTone>(['auto', 'light', 'dark']);
@@ -70,7 +71,7 @@ function sanitizeSettings(raw: unknown): PersistedStudioSettings {
       ? 'freefall-pixel-11-pro'
       : parsed.activeScene;
 
-  const activeScene = SCENE_FRAME_COUNTS.includes(rawScene as StudioPageId)
+  const activeScene = VALID_SCENE_IDS.has(rawScene as StudioPageId)
     ? (rawScene as StudioPageId)
     : DEFAULT_STUDIO_SETTINGS.activeScene;
 
@@ -174,8 +175,7 @@ export function loadStudioSettings(): PersistedStudioSettings {
   }
 }
 
-function saveStudioSettings(settings: PersistedStudioSettings): void {
-  const sanitized = sanitizeSettings(settings);
+function writeSanitizedStudioSettings(sanitized: PersistedStudioSettings): void {
   const payload: VersionedSettingsPayload = {
     schemaVersion: STORAGE_SCHEMA_VERSION,
     ...sanitized,
@@ -192,7 +192,7 @@ export function scheduleSaveStudioSettings(settings: PersistedStudioSettings): v
   pendingSettingsTimer = window.setTimeout(() => {
     pendingSettingsTimer = null;
     if (pendingSettingsSnapshot) {
-      saveStudioSettings(pendingSettingsSnapshot);
+      writeSanitizedStudioSettings(pendingSettingsSnapshot);
       pendingSettingsSnapshot = null;
     }
   }, SETTINGS_SAVE_DEBOUNCE_MS);
@@ -205,7 +205,7 @@ export function flushScheduledStudioSettings(): void {
     pendingSettingsTimer = null;
   }
   if (pendingSettingsSnapshot) {
-    saveStudioSettings(pendingSettingsSnapshot);
+    writeSanitizedStudioSettings(pendingSettingsSnapshot);
     pendingSettingsSnapshot = null;
   }
 }

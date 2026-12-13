@@ -1,8 +1,6 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
-import { AssetTray } from './components/controls/AssetTray';
-import { FreefallControls } from './components/controls/FreefallControls';
-import { MobileControlPanelId } from './components/controls/MobileControlPopover';
+import type { MobileControlPanelId } from './components/controls/MobileControlPopover';
 import { ScreenshotButton } from './components/controls/ScreenshotButton';
 import { StageComposition } from './stages/StageComposition';
 import { StudioControls } from './components/controls/StudioControls';
@@ -53,9 +51,8 @@ import {
 import {
   extractImageFilesFromDataTransfer,
   MAX_UPLOAD_ASSETS,
-  prepareUploadedAsset,
+  prepareUploadedAssetsBatch,
 } from './utils/assetFiles';
-import { captureCleanShowcase } from './utils/captureStage';
 import {
   DEFAULT_STUDIO_SETTINGS,
   flushScheduledStudioSettings,
@@ -64,6 +61,13 @@ import {
   savePersistedScalePercent,
   scheduleSaveStudioSettings,
 } from './utils/studioStorage';
+
+const AssetTray = lazy(() =>
+  import('./components/controls/AssetTray').then((m) => ({ default: m.AssetTray }))
+);
+const FreefallControls = lazy(() =>
+  import('./components/controls/FreefallControls').then((m) => ({ default: m.FreefallControls }))
+);
 
 export function App() {
   const initialSettings = useMemo(() => loadStudioSettings(), []);
@@ -139,12 +143,16 @@ export function App() {
 
   const stageViewportRef = useRef<HTMLElement | null>(null);
   const stageContentRef = useRef<HTMLDivElement | null>(null);
+  const cornerTextRef = useRef<HTMLDivElement | null>(null);
   const toastRef = useRef<StudioToastHostHandle | null>(null);
   const assetsRef = useRef<UploadedAsset[]>([]);
   const activeObjectUrlsRef = useRef<Set<string>>(new Set());
   const isMountedRef = useRef(true);
+  const didMountSettingsRef = useRef(false);
   const dragDepthRef = useRef(0);
   const captureInFlightRef = useRef(false);
+  const hasLoadedAssetTrayRef = useRef(false);
+  const hasLoadedFreefallControlsRef = useRef(false);
 
   assetsRef.current = assets;
 
@@ -185,6 +193,10 @@ export function App() {
   visibleFrameCountRef.current = visibleFrameCount;
 
   useEffect(() => {
+    if (!didMountSettingsRef.current) {
+      didMountSettingsRef.current = true;
+      return;
+    }
     scheduleSaveStudioSettings({
       activeScene,
       backgroundTone,
@@ -274,17 +286,7 @@ export function App() {
         return;
       }
 
-      const settled = await Promise.allSettled(files.map((file) => prepareUploadedAsset(file)));
-      const prepared: UploadedAsset[] = [];
-      let failedCount = 0;
-
-      for (const result of settled) {
-        if (result.status === 'fulfilled') {
-          prepared.push(result.value);
-        } else {
-          failedCount += 1;
-        }
-      }
+      const { prepared, failedCount } = await prepareUploadedAssetsBatch(files, 4);
 
       if (!isMountedRef.current) {
         prepared.forEach((asset) => URL.revokeObjectURL(asset.objectUrl));
@@ -796,8 +798,23 @@ export function App() {
 
     try {
       let contentBounds: { widthRatio: number; heightRatio: number } | null = null;
+      let preserveBounds: {
+        leftRatio: number;
+        topRatio: number;
+        rightRatio: number;
+        bottomRatio: number;
+      } | null = null;
+      let cornerTextBox: {
+        leftRatio: number;
+        topRatio: number;
+        rightRatio: number;
+        bottomRatio: number;
+      } | null = null;
+
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
       const stageEl = stageContentRef.current;
-      if (stageEl && window.innerWidth > 0 && window.innerHeight > 0) {
+      if (stageEl && winW > 0 && winH > 0) {
         const rect = stageEl.getBoundingClientRect();
         if (
           rect.width > 0 &&
@@ -806,18 +823,48 @@ export function App() {
           Number.isFinite(rect.height)
         ) {
           contentBounds = {
-            widthRatio: Math.min(1, rect.width / window.innerWidth),
-            heightRatio: Math.min(1, rect.height / window.innerHeight),
+            widthRatio: Math.min(1, rect.width / winW),
+            heightRatio: Math.min(1, rect.height / winH),
           };
+          preserveBounds = {
+            leftRatio: Math.max(0, Math.min(1, rect.left / winW)),
+            topRatio: Math.max(0, Math.min(1, rect.top / winH)),
+            rightRatio: Math.max(0, Math.min(1, rect.right / winW)),
+            bottomRatio: Math.max(0, Math.min(1, rect.bottom / winH)),
+          };
+        }
+
+        const textEl = cornerTextRef.current;
+        if (textEl) {
+          const textRect = textEl.getBoundingClientRect();
+          if (textRect.width > 0 && textRect.height > 0) {
+            cornerTextBox = {
+              leftRatio: Math.max(0, Math.min(1, textRect.left / winW)),
+              topRatio: Math.max(0, Math.min(1, textRect.top / winH)),
+              rightRatio: Math.max(0, Math.min(1, textRect.right / winW)),
+              bottomRatio: Math.max(0, Math.min(1, textRect.bottom / winH)),
+            };
+            preserveBounds = preserveBounds
+              ? {
+                  leftRatio: Math.min(preserveBounds.leftRatio, cornerTextBox.leftRatio),
+                  topRatio: Math.min(preserveBounds.topRatio, cornerTextBox.topRatio),
+                  rightRatio: Math.max(preserveBounds.rightRatio, cornerTextBox.rightRatio),
+                  bottomRatio: Math.max(preserveBounds.bottomRatio, cornerTextBox.bottomRatio),
+                }
+              : cornerTextBox;
+          }
         }
       }
 
+      const { captureCleanShowcase } = await import('./utils/captureStage');
       const outcome = await captureCleanShowcase({
         aspectRatio: '16:9',
         sceneLabel: isGridScene(activeScene) ? `${activeScene}up` : activeScene,
         transparentBackground: isTransparentBackdrop,
         backdropEdgeColor: studioBg.solidEdge,
         contentBounds,
+        preserveBounds,
+        cornerTextBox,
         onHideChrome: () => {
           if (isMountedRef.current) setIsCapturing(true);
         },
@@ -902,11 +949,20 @@ export function App() {
     setIsWindowDragOver(false);
   }, []);
 
-  const stageBackdropStyle: React.CSSProperties = isTransparentBackdrop
-    ? isCapturing
-      ? { backgroundColor: '#ff00ff' }
-      : {}
-    : { background: studioBg.background };
+  const stageBackdropStyle = useMemo<React.CSSProperties>(
+    () =>
+      isTransparentBackdrop
+        ? isCapturing
+          ? { backgroundColor: '#ff00ff' }
+          : {}
+        : { background: studioBg.background },
+    [isTransparentBackdrop, isCapturing, studioBg.background]
+  );
+
+  const stageFitScaleStyle = useMemo(
+    () => ({ '--stage-fit-scale': fitScale }) as React.CSSProperties,
+    [fitScale]
+  );
 
   const isEdgeBleedScene = activeScene === 20 || activeScene === 'wave-20';
   const isFreefallPanelVisible =
@@ -919,6 +975,10 @@ export function App() {
     !urlPopoverOpen &&
     !cornerTextPopoverOpen &&
     activeMobilePanel === null;
+
+  const isAssetTrayVisible = !isCapturing && !isMinimized && assetTrayOpen;
+  if (isFreefallPanelVisible) hasLoadedFreefallControlsRef.current = true;
+  if (isAssetTrayVisible) hasLoadedAssetTrayRef.current = true;
 
   return (
     <div
@@ -934,6 +994,7 @@ export function App() {
     >
       {cornerText.trim().length > 0 && (
         <div
+          ref={cornerTextRef}
           aria-label="Corner label"
           style={{
             top: 'calc(1.25rem + env(safe-area-inset-top, 0px) + var(--app-viewport-top, 0px))',
@@ -978,7 +1039,7 @@ export function App() {
             <div className="absolute inset-0 flex items-center justify-center">
               <div
                 ref={stageContentRef}
-                style={{ '--stage-fit-scale': fitScale } as React.CSSProperties}
+                style={stageFitScaleStyle}
                 className={`studio-stage-scaler ${
                   responsiveGrid || responsiveCharismaWave || responsiveHourglass
                     ? 'flex items-center justify-center'
@@ -1016,29 +1077,37 @@ export function App() {
           </div>
         </main>
 
-        <FreefallControls
-          isOpen={isFreefallPanelVisible}
-          isLightSurface={isLightSurface}
-          activeScene={isFreefallScene(activeScene) ? activeScene : lastFreefallScene}
-          rotation={freefallRotation}
-          onChangeRotation={setFreefallRotation}
-          onInteractingChange={setIsFreefallInteracting}
-          onClose={handleCloseFreefallPanel}
-        />
+        {hasLoadedFreefallControlsRef.current && (
+          <Suspense fallback={null}>
+            <FreefallControls
+              isOpen={isFreefallPanelVisible}
+              isLightSurface={isLightSurface}
+              activeScene={isFreefallScene(activeScene) ? activeScene : lastFreefallScene}
+              rotation={freefallRotation}
+              onChangeRotation={setFreefallRotation}
+              onInteractingChange={setIsFreefallInteracting}
+              onClose={handleCloseFreefallPanel}
+            />
+          </Suspense>
+        )}
 
-        <AssetTray
-          isOpen={!isCapturing && !isMinimized && assetTrayOpen}
-          isLightSurface={isLightSurface}
-          assets={assets}
-          visibleFrameCount={visibleFrameCount}
-          selectedFrameIndex={selectedFrameIndex}
-          onAddFiles={addPreparedFiles}
-          onAssignAssetToFrame={handleAssignAssetToFrame}
-          onAutoFillFrames={handleAutoFillFrames}
-          onRemoveAsset={handleRemoveAsset}
-          onClearAssets={handleClearAssets}
-          onClose={handleCloseAssetTray}
-        />
+        {hasLoadedAssetTrayRef.current && (
+          <Suspense fallback={null}>
+            <AssetTray
+              isOpen={isAssetTrayVisible}
+              isLightSurface={isLightSurface}
+              assets={assets}
+              visibleFrameCount={visibleFrameCount}
+              selectedFrameIndex={selectedFrameIndex}
+              onAddFiles={addPreparedFiles}
+              onAssignAssetToFrame={handleAssignAssetToFrame}
+              onAutoFillFrames={handleAutoFillFrames}
+              onRemoveAsset={handleRemoveAsset}
+              onClearAssets={handleClearAssets}
+              onClose={handleCloseAssetTray}
+            />
+          </Suspense>
+        )}
 
         <StudioControls
           activeTheme={activeTheme}

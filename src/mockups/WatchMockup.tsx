@@ -135,7 +135,7 @@ export const WatchMockup: React.FC<WatchMockupProps> = React.memo(
       handleIframeError,
       triggerLocalReload,
     } = useIframeStatus(effectiveIframeSrc, reloadNonce);
-    const iframeKey = `watch-${frameIndex}-${screenDiameterPx}-${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
+    const iframeKey = `watch-${frameIndex}-${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
 
     const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useFrameDropZone({
       frameIndex,

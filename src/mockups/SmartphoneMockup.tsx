@@ -35,6 +35,7 @@ interface SmartphoneMockupProps {
   onClearOverride: (frameIndex: number) => void;
   onOpenAssetTray: () => void;
   hideSideButtons?: boolean;
+  suppressOuterShadow?: boolean;
   lightweightShadow?: boolean;
   frontCutout?: 'island' | 'compact-island' | 'punch-hole';
   screenWidthPx?: number;
@@ -60,6 +61,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
     onClearOverride,
     onOpenAssetTray,
     hideSideButtons = false,
+    suppressOuterShadow = false,
     lightweightShadow = false,
     frontCutout = 'island',
     screenWidthPx = 360,
@@ -77,10 +79,18 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
           backgroundTone,
           bezelFinish,
           showBezel ? 'phone' : 'window',
-          isTransparentBackdrop && isCapturing,
+          suppressOuterShadow || (isTransparentBackdrop && isCapturing),
           lightweightShadow
         ),
-      [backgroundTone, bezelFinish, showBezel, isTransparentBackdrop, isCapturing, lightweightShadow]
+      [
+        backgroundTone,
+        bezelFinish,
+        showBezel,
+        suppressOuterShadow,
+        isTransparentBackdrop,
+        isCapturing,
+        lightweightShadow,
+      ]
     );
 
     const chassisRimShadow = useMemo(() => {
@@ -144,7 +154,7 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
               alt={override.name}
               width={screenWidthPx}
               height={screenHeightPx}
-              loading={lightweightShadow ? 'lazy' : 'eager'}
+              loading="eager"
               fetchPriority={lightweightShadow ? undefined : 'high'}
               decoding="async"
               draggable={false}
@@ -200,7 +210,6 @@ export const SmartphoneMockup: React.FC<SmartphoneMockupProps> = React.memo(
               title={`Mobile preview frame ${frameIndex}`}
               width={screenWidthPx}
               height={screenHeightPx}
-              loading={lightweightShadow ? 'lazy' : undefined}
               onLoad={handleIframeLoad}
               onError={handleIframeError}
               referrerPolicy="no-referrer"

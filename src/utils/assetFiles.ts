@@ -60,9 +60,10 @@ const MAX_DIRECTORY_DEPTH = 6;
 
 async function readDirectoryEntries(
   entry: FileSystemEntryLike,
+  remaining: { count: number },
   depth = 0
 ): Promise<{ files: File[]; rejectedCount: number }> {
-  if (depth > MAX_DIRECTORY_DEPTH) {
+  if (depth > MAX_DIRECTORY_DEPTH || remaining.count <= 0) {
     return { files: [], rejectedCount: 0 };
   }
 
@@ -70,15 +71,16 @@ async function readDirectoryEntries(
     return new Promise((resolve) => {
       entry.file!(
         (file) => {
-          if (file.name.startsWith('.')) {
+          if (file.name.startsWith('.') || remaining.count <= 0) {
             resolve({ files: [], rejectedCount: 0 });
             return;
           }
-          resolve(
-            isSupportedImageFile(file)
-              ? { files: [file], rejectedCount: 0 }
-              : { files: [], rejectedCount: 1 }
-          );
+          if (isSupportedImageFile(file)) {
+            remaining.count -= 1;
+            resolve({ files: [file], rejectedCount: 0 });
+          } else {
+            resolve({ files: [], rejectedCount: 1 });
+          }
         },
         () => resolve({ files: [], rejectedCount: 0 })
       );
@@ -99,14 +101,15 @@ async function readDirectoryEntries(
       });
 
     let batch = await readBatch();
-    while (batch.length > 0 && collected.length < MAX_UPLOAD_ASSETS) {
+    while (batch.length > 0 && remaining.count > 0) {
       for (const child of batch) {
+        if (remaining.count <= 0) break;
         if (child.name.startsWith('.')) continue;
-        const childResult = await readDirectoryEntries(child, depth + 1);
+        const childResult = await readDirectoryEntries(child, remaining, depth + 1);
         collected.push(...childResult.files);
         rejectedCount += childResult.rejectedCount;
-        if (collected.length >= MAX_UPLOAD_ASSETS) break;
       }
+      if (remaining.count <= 0) break;
       batch = await readBatch();
     }
 
@@ -133,9 +136,15 @@ export async function extractImageFilesFromDataTransfer(
   }
 
   if (entries.length > 0) {
-    const nested = await Promise.all(entries.map((e) => readDirectoryEntries(e)));
-    const flat = nested.flatMap((n) => n.files);
-    const rejectedCount = nested.reduce((sum, n) => sum + n.rejectedCount, 0);
+    const remaining = { count: MAX_UPLOAD_ASSETS };
+    const flat: File[] = [];
+    let rejectedCount = 0;
+    for (const entry of entries) {
+      if (remaining.count <= 0) break;
+      const result = await readDirectoryEntries(entry, remaining);
+      flat.push(...result.files);
+      rejectedCount += result.rejectedCount;
+    }
     return {
       files: flat.slice(0, MAX_UPLOAD_ASSETS),
       rejectedCount,
@@ -316,4 +325,38 @@ export async function prepareUploadedAsset(file: File): Promise<UploadedAsset> {
     width: resized ? resized.width : image.naturalWidth || 375,
     height: resized ? resized.height : image.naturalHeight || 780,
   };
+}
+
+/**
+ * Decodes and downscales uploaded images with bounded concurrency so dropping up to
+ * 32 multi-megapixel screenshots never spikes GPU/RAM canvas allocations simultaneously.
+ */
+export async function prepareUploadedAssetsBatch(
+  files: readonly File[],
+  concurrency = 4
+): Promise<{ prepared: UploadedAsset[]; failedCount: number }> {
+  const results = new Array<UploadedAsset | null>(files.length).fill(null);
+  let failedCount = 0;
+  let nextIndex = 0;
+
+  const workerCount = Math.max(1, Math.min(concurrency, files.length));
+  const runWorker = async () => {
+    while (nextIndex < files.length) {
+      const idx = nextIndex;
+      nextIndex += 1;
+      try {
+        results[idx] = await prepareUploadedAsset(files[idx]);
+      } catch {
+        failedCount += 1;
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+
+  const prepared: UploadedAsset[] = [];
+  for (const item of results) {
+    if (item) prepared.push(item);
+  }
+  return { prepared, failedCount };
 }

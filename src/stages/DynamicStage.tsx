@@ -16,6 +16,8 @@ interface DynamicPhoneItem {
 }
 
 interface DynamicSceneConfig {
+  readonly widthPx: number;
+  readonly heightPx: number;
   readonly perspectivePx: number;
   readonly items: readonly DynamicPhoneItem[];
 }
@@ -23,6 +25,8 @@ interface DynamicSceneConfig {
 const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   // 1: Single front hero angled left showing sculpted right titanium edge
   'dynamic-1': {
+    widthPx: 640,
+    heightPx: 960,
     perspectivePx: 1500,
     items: [
       { frame: 1, x: 0, y: 0, zIndex: 20, scale: 1.0, rotateX: 5, rotateY: -30, rotateZ: -3 },
@@ -30,6 +34,8 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
   // 2: Two overlapping front phones in counter-tilted stacked hover
   'dynamic-3': {
+    widthPx: 920,
+    heightPx: 1140,
     perspectivePx: 1650,
     items: [
       { frame: 2, x: -64, y: 156, zIndex: 10, scale: 0.86, rotateX: 16, rotateY: 24, rotateZ: -16 },
@@ -38,6 +44,8 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
   // 3: Two parallel diagonal front phones stepped down-right
   'dynamic-4': {
+    widthPx: 1000,
+    heightPx: 1080,
     perspectivePx: 1700,
     items: [
       { frame: 1, x: -176, y: -74, zIndex: 10, scale: 0.92, rotateX: 15, rotateY: 22, rotateZ: -15 },
@@ -46,6 +54,8 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
   // 4: Two opposing 3D V-turn front phones (left faces right, right faces left)
   'dynamic-5': {
+    widthPx: 1020,
+    heightPx: 980,
     perspectivePx: 1600,
     items: [
       { frame: 1, x: -206, y: 66, zIndex: 15, scale: 0.94, rotateX: 10, rotateY: 34, rotateZ: 3 },
@@ -54,6 +64,8 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
   // 5: Single floating hero leaning right with dramatic 3D bottom & right-rail reveal
   'dynamic-8': {
+    widthPx: 780,
+    heightPx: 980,
     perspectivePx: 1450,
     items: [
       { frame: 1, x: 0, y: 0, zIndex: 20, scale: 0.96, rotateX: 22, rotateY: -28, rotateZ: 22 },
@@ -61,6 +73,8 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
   // 6: Two upright parallel 3/4 front phones overlapping forward step
   'dynamic-9': {
+    widthPx: 1040,
+    heightPx: 1060,
     perspectivePx: 1650,
     items: [
       { frame: 1, x: -132, y: -96, zIndex: 10, scale: 0.92, rotateX: 8, rotateY: 28, rotateZ: 0 },
@@ -69,6 +83,8 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
   // 7: Single low-angle 3/4 hero tilted subtly back showing right rail and bottom ports
   'dynamic-12': {
+    widthPx: 640,
+    heightPx: 960,
     perspectivePx: 1450,
     items: [
       { frame: 1, x: 0, y: 0, zIndex: 20, scale: 1.0, rotateX: -8, rotateY: -36, rotateZ: -4 },
@@ -76,6 +92,8 @@ const DYNAMIC_SCENE_CONFIGS: Record<DynamicSceneId, DynamicSceneConfig> = {
   },
   // 8: Single hero tilted counter-clockwise showing left metallic rail and bottom ports
   'dynamic-14': {
+    widthPx: 780,
+    heightPx: 980,
     perspectivePx: 1450,
     items: [
       { frame: 1, x: 0, y: 0, zIndex: 20, scale: 0.98, rotateX: 16, rotateY: 32, rotateZ: -15 },
@@ -164,10 +182,12 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
     return (
       <div
         style={{
+          width: `${config.widthPx}px`,
+          height: `${config.heightPx}px`,
           perspective: `${config.perspectivePx}px`,
           perspectiveOrigin: '50% 50%',
         }}
-        className="relative flex items-center justify-center w-[1560px] h-[1160px] select-none"
+        className="relative flex items-center justify-center select-none"
       >
         {/* Subtle studio cyclorama overhead/rim softbox dome glow (omitted on transparent backdrop) */}
         {!isTransparentBackdrop && stageGlow !== 'none' && (
@@ -185,7 +205,7 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
 
           return (
             <div
-              key={`${scene}-frame-${item.frame}`}
+              key={`dynamic-frame-${item.frame}`}
               style={{
                 position: 'absolute',
                 left: '50%',
@@ -244,6 +264,7 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
                   onToggleOverrideFit={onToggleOverrideFit}
                   onClearOverride={onClearOverride}
                   onOpenAssetTray={onOpenAssetTray}
+                  suppressOuterShadow
                 />
 
                 {/* Angle-accurate HDRI sapphire glass softbox reflection + metallic bezel lip rim */}

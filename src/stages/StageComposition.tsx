@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback } from 'react';
+import React, { Suspense, lazy } from 'react';
 import { FrameOverride } from '../types/assets';
 import {
   ANGLE_SCENE_LAYOUTS,
@@ -107,51 +107,29 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
   }) => {
     const isDenseWall = SCENE_VISIBLE_COUNTS[activeScene] >= 8;
 
-    const renderPhone = useCallback(
-      (frameNum: number) => (
-        <SmartphoneMockup
-          key={`${activeScene}-frame-${frameNum}`}
-          frameIndex={frameNum}
-          showBezel={showBezel}
-          bezelFinish={bezelFinish}
-          backgroundTone={backgroundTone}
-          isTransparentBackdrop={isTransparentBackdrop}
-          isCapturing={isCapturing}
-          customUrl={customUrl}
-          reloadNonce={reloadNonce}
-          override={frameOverrides[frameNum]}
-          isSelected={selectedFrameIndex === frameNum}
-          lightweightShadow={isDenseWall}
-          screenWidthPx={nativePhoneScreen?.width}
-          screenHeightPx={nativePhoneScreen?.height}
-          onSelectFrame={onSelectFrame}
-          onAssignAssetId={onAssignAssetId}
-          onDropFilesOnFrame={onDropFilesOnFrame}
-          onToggleOverrideFit={onToggleOverrideFit}
-          onClearOverride={onClearOverride}
-          onOpenAssetTray={onOpenAssetTray}
-        />
-      ),
-      [
-        activeScene,
-        showBezel,
-        bezelFinish,
-        backgroundTone,
-        isTransparentBackdrop,
-        isCapturing,
-        customUrl,
-        reloadNonce,
-        frameOverrides,
-        selectedFrameIndex,
-        isDenseWall,
-        nativePhoneScreen,
-        onSelectFrame,
-        onAssignAssetId,
-        onDropFilesOnFrame,
-        onToggleOverrideFit,
-        onClearOverride,
-        onOpenAssetTray,
-      ]
+    const renderPhone = (frameNum: number) => (
+      <SmartphoneMockup
+        key={`frame-${frameNum}`}
+        frameIndex={frameNum}
+        showBezel={showBezel}
+        bezelFinish={bezelFinish}
+        backgroundTone={backgroundTone}
+        isTransparentBackdrop={isTransparentBackdrop}
+        isCapturing={isCapturing}
+        customUrl={customUrl}
+        reloadNonce={reloadNonce}
+        override={frameOverrides[frameNum]}
+        isSelected={selectedFrameIndex === frameNum}
+        lightweightShadow={isDenseWall}
+        screenWidthPx={nativePhoneScreen?.width}
+        screenHeightPx={nativePhoneScreen?.height}
+        onSelectFrame={onSelectFrame}
+        onAssignAssetId={onAssignAssetId}
+        onDropFilesOnFrame={onDropFilesOnFrame}
+        onToggleOverrideFit={onToggleOverrideFit}
+        onClearOverride={onClearOverride}
+        onOpenAssetTray={onOpenAssetTray}
+      />
     );
 
     if (isAngleScene(activeScene)) {
@@ -165,7 +143,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
         >
           {layout.columns.map((column, colIdx) => (
             <div
-              key={`${activeScene}-col-${colIdx}`}
+              key={`angle-col-${colIdx}`}
               style={{
                 transform: column.offsetY !== 0 ? `translateY(${column.offsetY}px)` : undefined,
               }}
@@ -197,12 +175,12 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
           >
             {effectiveRows.map((rowItems, rowIdx) => (
               <div
-                key={`${activeScene}-row-${rowIdx}`}
+                key={`wave-row-${rowIdx}`}
                 className="flex flex-row items-center justify-center"
               >
                 {rowItems.map((item, idx) => (
                   <div
-                    key={`${activeScene}-item-${item.frame}`}
+                    key={`item-${item.frame}`}
                     style={{
                       marginLeft: idx === 0 ? 0 : effectiveItemGapPx,
                       zIndex: item.zIndex,
@@ -223,7 +201,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
         <div className="flex flex-row items-center justify-center transition-[transform,opacity] duration-200 ease-out">
           {layout.items.map((item, idx) => (
             <div
-              key={`${activeScene}-item-${item.frame}`}
+              key={`item-${item.frame}`}
               style={{
                 marginLeft: idx === 0 ? 0 : effectiveItemGapPx,
                 zIndex: item.zIndex,
@@ -242,7 +220,6 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       return (
         <Suspense fallback={null}>
           <DynamicStage
-            key={activeScene}
             scene={activeScene}
             showBezel={showBezel}
             bezelFinish={bezelFinish}
@@ -268,7 +245,6 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       return (
         <Suspense fallback={null}>
           <DesktopMockup
-            key={activeScene}
             formFactor={activeScene}
             frameIndex={1}
             showBezel={showBezel}
@@ -300,7 +276,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
           >
             {layout.items.map((item) => (
               <TabletMockup
-                key={`${activeScene}-tablet-${item.frame}`}
+                key={`tablet-${item.frame}`}
                 size={item.size}
                 frameIndex={item.frame}
                 showBezel={showBezel}
@@ -331,7 +307,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       const renderWatch = (frameNum: number) =>
         layout.model === 'apple' ? (
           <AppleWatchMockup
-            key={`${activeScene}-watch-${frameNum}`}
+            key={`apple-watch-${frameNum}`}
             frameIndex={frameNum}
             screenWidthPx={layout.screenWidthPx}
             screenHeightPx={layout.screenHeightPx}
@@ -357,7 +333,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
           />
         ) : (
           <WatchMockup
-            key={`${activeScene}-watch-${frameNum}`}
+            key={`pixel-watch-${frameNum}`}
             frameIndex={frameNum}
             screenDiameterPx={layout.screenWidthPx}
             bezelPadPx={layout.bezelPadPx}
@@ -390,7 +366,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
             >
               {responsiveHourglass.rows.map((rowFrames, rowIdx) => (
                 <div
-                  key={`${activeScene}-watch-row-${rowIdx}`}
+                  key={`watch-row-${rowIdx}`}
                   style={{ columnGap: responsiveHourglass.gapPx }}
                   className="flex flex-row items-center justify-center"
                 >
@@ -417,7 +393,6 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       return (
         <Suspense fallback={null}>
           <LiveActionStage
-            key={activeScene}
             scene={activeScene}
             showBezel={showBezel}
             bezelFinish={bezelFinish}
@@ -443,7 +418,6 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
       return (
         <Suspense fallback={null}>
           <FreefallStage
-            key={activeScene}
             scene={activeScene}
             rotation={freefallRotation}
             isInteracting={isFreefallInteracting}
@@ -487,7 +461,7 @@ export const StageComposition: React.FC<StageCompositionProps> = React.memo(
         >
           {rows.map((rowFrames, rowIdx) => (
             <div
-              key={`${activeScene}-grid-row-${rowIdx}`}
+              key={`grid-row-${rowIdx}`}
               className={`flex flex-row items-center justify-center ${responsiveGrid.gapClass}`}
             >
               {rowFrames.map(renderPhone)}

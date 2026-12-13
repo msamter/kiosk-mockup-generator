@@ -49,6 +49,13 @@ export const StudioRangeSlider: React.FC<StudioRangeSliderProps> = React.memo(
       };
     }, []);
 
+    useEffect(() => {
+      if (!disabled) return;
+      cleanupPointerRef.current?.();
+      cleanupPointerRef.current = null;
+      setIsDragging(false);
+    }, [disabled]);
+
     const span = max - min;
     const safeValue = Number.isFinite(value) ? value : min;
     const ratio = span > 0 ? Math.max(0, Math.min(1, (safeValue - min) / span)) : 0;

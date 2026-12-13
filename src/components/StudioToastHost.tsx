@@ -97,6 +97,15 @@ export const StudioToastHost = React.memo(
         />
       );
 
+    const toastCard = !hidden && toast ? (
+      <div
+        className={`inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border backdrop-blur-xl text-xs font-medium leading-snug ${surfaceClasses}`}
+      >
+        {iconNode}
+        <span>{toast.message}</span>
+      </div>
+    ) : null;
+
     return (
       <>
         {/* Permanently mounted polite live region for screen-reader state updates */}
@@ -104,24 +113,19 @@ export const StudioToastHost = React.memo(
           {politeAnnouncement}
         </div>
 
-        {/* Permanently mounted toast live region so assistive tech registers dynamic messages reliably */}
+        {/* Permanently mounted polite & assertive toast regions so assistive tech never misses role flips */}
         <div
-          role={toast?.tone === 'error' ? 'alert' : 'status'}
-          aria-live={toast?.tone === 'error' ? 'assertive' : 'polite'}
-          aria-atomic="true"
           style={{
             paddingTop: 'var(--app-viewport-top, 0px)',
           }}
           className="fixed top-4 sm:top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4 max-w-[min(92vw,440px)]"
         >
-          {!hidden && toast && (
-            <div
-              className={`inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border backdrop-blur-xl text-xs font-medium leading-snug ${surfaceClasses}`}
-            >
-              {iconNode}
-              <span>{toast.message}</span>
-            </div>
-          )}
+          <div role="status" aria-live="polite" aria-atomic="true">
+            {toast?.tone !== 'error' ? toastCard : null}
+          </div>
+          <div role="alert" aria-live="assertive" aria-atomic="true">
+            {toast?.tone === 'error' ? toastCard : null}
+          </div>
         </div>
       </>
     );

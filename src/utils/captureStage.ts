@@ -12,6 +12,13 @@ export type CaptureOutcome =
   | { status: 'unsupported'; reason: string }
   | { status: 'error'; reason: string };
 
+interface NormalizedRect {
+  leftRatio: number;
+  topRatio: number;
+  rightRatio: number;
+  bottomRatio: number;
+}
+
 interface CaptureStageOptions {
   aspectRatio: CaptureAspectRatio;
   sceneLabel: string;
@@ -21,6 +28,8 @@ interface CaptureStageOptions {
     widthRatio: number;
     heightRatio: number;
   } | null;
+  preserveBounds?: NormalizedRect | null;
+  cornerTextBox?: NormalizedRect | null;
   onHideChrome: () => void;
   onRestoreChrome: () => void;
 }
@@ -61,7 +70,8 @@ function formatTimestamp(date: Date): string {
 function applyExteriorTransparentKey(
   ctx: CanvasRenderingContext2D,
   width: number,
-  height: number
+  height: number,
+  cornerTextBox?: NormalizedRect | null
 ): void {
   const imageData = ctx.getImageData(0, 0, width, height);
   const data = imageData.data;
@@ -120,6 +130,22 @@ function applyExteriorTransparentKey(
   for (let y = 1; y < height - 1; y++) {
     enqueueIfKey(y * width);
     enqueueIfKey(y * width + (width - 1));
+  }
+
+  // Also seed any chroma-key pixels inside the Corner Text bounding box so enclosed
+  // glyph counters (e.g., O, A, e, 0, 8) become cleanly transparent without touching device frames.
+  if (cornerTextBox) {
+    const padPx = 8;
+    const minX = Math.max(0, Math.floor(cornerTextBox.leftRatio * width) - padPx);
+    const maxX = Math.min(width - 1, Math.ceil(cornerTextBox.rightRatio * width) + padPx);
+    const minY = Math.max(0, Math.floor(cornerTextBox.topRatio * height) - padPx);
+    const maxY = Math.min(height - 1, Math.ceil(cornerTextBox.bottomRatio * height) + padPx);
+    for (let y = minY; y <= maxY; y++) {
+      const rowOffset = y * width;
+      for (let x = minX; x <= maxX; x++) {
+        enqueueIfKey(rowOffset + x);
+      }
+    }
   }
 
   while (head < tail) {
@@ -228,6 +254,7 @@ function frameCanvasToAspectRatio(
   transparentBackground: boolean,
   backdropEdgeColor: string,
   contentBounds?: { widthRatio: number; heightRatio: number } | null,
+  preserveBounds?: NormalizedRect | null,
   targetDpr = getCaptureBackingScale(),
   capturedDpr = 1
 ): HTMLCanvasElement {
@@ -246,13 +273,30 @@ function frameCanvasToAspectRatio(
     baseW = srcW;
     baseH = srcH;
   } else {
-    const contentW = contentBounds ? srcW * contentBounds.widthRatio : srcW * 0.78;
-    const contentH = contentBounds ? srcH * contentBounds.heightRatio : srcH * 0.78;
     const safePad = Math.round(Math.min(srcW, srcH) * 0.05);
+    const stageContentW = contentBounds ? srcW * contentBounds.widthRatio : srcW * 0.78;
+    const stageContentH = contentBounds ? srcH * contentBounds.heightRatio : srcH * 0.78;
+
+    let requiredCenteredW = stageContentW + safePad * 2;
+    let requiredCenteredH = stageContentH + safePad * 2;
+
+    if (preserveBounds) {
+      const edgePad = Math.round(Math.min(srcW, srcH) * 0.015);
+      const halfSpanX = Math.max(
+        srcW / 2 - preserveBounds.leftRatio * srcW,
+        preserveBounds.rightRatio * srcW - srcW / 2
+      );
+      const halfSpanY = Math.max(
+        srcH / 2 - preserveBounds.topRatio * srcH,
+        preserveBounds.bottomRatio * srcH - srcH / 2
+      );
+      requiredCenteredW = Math.max(requiredCenteredW, halfSpanX * 2 + edgePad * 2);
+      requiredCenteredH = Math.max(requiredCenteredH, halfSpanY * 2 + edgePad * 2);
+    }
 
     if (srcRatio > targetRatio) {
       const croppedW = Math.round(srcH * targetRatio);
-      if (croppedW >= contentW + safePad * 2) {
+      if (croppedW >= requiredCenteredW) {
         baseW = croppedW;
         baseH = srcH;
       } else {
@@ -261,7 +305,7 @@ function frameCanvasToAspectRatio(
       }
     } else {
       const croppedH = Math.round(srcW / targetRatio);
-      if (croppedH >= contentH + safePad * 2) {
+      if (croppedH >= requiredCenteredH) {
         baseW = srcW;
         baseH = croppedH;
       } else {
@@ -338,7 +382,7 @@ function exportCanvasAsPng(canvas: HTMLCanvasElement, filename: string): Promise
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
         resolve();
       }, 'image/png');
       return;
@@ -361,6 +405,8 @@ export async function captureCleanShowcase({
   transparentBackground = false,
   backdropEdgeColor = '#070707',
   contentBounds = null,
+  preserveBounds = null,
+  cornerTextBox = null,
   onHideChrome,
   onRestoreChrome,
 }: CaptureStageOptions): Promise<CaptureOutcome> {
@@ -487,8 +533,12 @@ export async function captureCleanShowcase({
     }
 
     const cssViewportW = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : width;
-    const capturedDpr = Math.max(1, width / cssViewportW);
+    const cssViewportH = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : height;
     const backingDpr = getCaptureBackingScale();
+    const tabAspect = cssViewportW / cssViewportH;
+    const streamAspect = width / height;
+    const matchesCurrentTab = Math.abs(streamAspect - tabAspect) / Math.max(0.01, tabAspect) <= 0.15;
+    const capturedDpr = matchesCurrentTab ? Math.max(1, width / cssViewportW) : backingDpr;
 
     rawCanvas = document.createElement('canvas');
     rawCanvas.width = width;
@@ -509,14 +559,15 @@ export async function captureCleanShowcase({
     safeRestore();
 
     if (transparentBackground) {
-      applyExteriorTransparentKey(ctx, width, height);
+      applyExteriorTransparentKey(ctx, width, height, matchesCurrentTab ? cornerTextBox : null);
     }
 
     finalCanvas = frameCanvasToAspectRatio(
       rawCanvas,
       transparentBackground,
       backdropEdgeColor,
-      contentBounds,
+      matchesCurrentTab ? contentBounds : null,
+      matchesCurrentTab ? preserveBounds : null,
       backingDpr,
       capturedDpr
     );

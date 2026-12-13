@@ -8,14 +8,14 @@ import {
   RotateCw,
   X,
 } from 'lucide-react';
-import liveActionAudioImg from '../assets/images/live_action_audio_1795797945911.jpg';
-import liveActionDrapedImg from '../assets/images/live_action_draped_1795796833718.jpg';
-import liveActionGripImg from '../assets/images/live_action_grip_1795797903508.jpg';
-import liveActionOakImg from '../assets/images/live_action_oak_1795797904294.jpg';
-import liveActionStandImg from '../assets/images/live_action_stand_1795797939761.jpg';
-import liveActionTableImg from '../assets/images/live_action_table_v2_1795797944720.jpg';
-import liveActionTileImg from '../assets/images/live_action_tile_1795797941029.jpg';
-import liveActionTuftedImg from '../assets/images/live_action_tufted_1795797945142.jpg';
+import liveActionAudioImg from '../assets/images/live_action_audio_1795797945911.webp';
+import liveActionDrapedImg from '../assets/images/live_action_draped_1795796833718.webp';
+import liveActionGripImg from '../assets/images/live_action_grip_1795797903508.webp';
+import liveActionOakImg from '../assets/images/live_action_oak_1795797904294.webp';
+import liveActionStandImg from '../assets/images/live_action_stand_1795797939761.webp';
+import liveActionTableImg from '../assets/images/live_action_table_v2_1795797944720.webp';
+import liveActionTileImg from '../assets/images/live_action_tile_1795797941029.webp';
+import liveActionTuftedImg from '../assets/images/live_action_tufted_1795797945142.webp';
 import { useFrameDropZone } from '../hooks/useFrameDropZone';
 import { useIframeStatus } from '../hooks/useIframeStatus';
 import { FrameOverride } from '../types/assets';
@@ -633,7 +633,7 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
         {/* Mode A: Perspective-mapped live screens inside photographed hand-held smartphones */}
         {config.embeddedScreens?.map((placement) => (
           <EmbeddedPhotoScreen
-            key={`${scene}-embedded-${placement.frame}`}
+            key={`embedded-${placement.frame}`}
             placement={placement}
             isCapturing={isCapturing}
             customUrl={customUrl}
@@ -652,7 +652,7 @@ export const LiveActionStage: React.FC<LiveActionStageProps> = React.memo(
         {/* Mode B: Grounded photorealistic smartphone mockups composed onto studio backdrops */}
         {config.composedPhones?.map((placement) => (
           <div
-            key={`${scene}-composed-${placement.frame}`}
+            key={`composed-${placement.frame}`}
             style={{
               position: 'absolute',
               left: `${placement.leftPct}%`,

@@ -83,7 +83,7 @@ export const TabletMockup: React.FC<TabletMockupProps> = React.memo(
       handleIframeError,
       triggerLocalReload,
     } = useIframeStatus(effectiveIframeSrc, reloadNonce);
-    const iframeKey = `${size}-${frameIndex}-${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
+    const iframeKey = `${frameIndex}-${effectiveIframeSrc ?? 'none'}-${reloadNonce}-${localReload}`;
 
     const { isDragOver, handleDragOver, handleDragLeave, handleDrop } = useFrameDropZone({
       frameIndex,
