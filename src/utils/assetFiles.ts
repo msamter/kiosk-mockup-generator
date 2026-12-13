@@ -180,12 +180,38 @@ async function downscaleOversizedImage(
   const targetW = Math.max(1, Math.round(naturalW * ratio));
   const targetH = Math.max(1, Math.round(naturalH * ratio));
 
+  // Progressive 2-pass step-down preserves crisp fine UI text & hairlines when shrinking > 2x
+  let source: CanvasImageSource = image;
+  let intermediateCanvas: HTMLCanvasElement | null = null;
+  if (maxSide > MAX_MOCKUP_IMAGE_DIMENSION * 2) {
+    const midW = Math.max(targetW, Math.round(naturalW * 0.5));
+    const midH = Math.max(targetH, Math.round(naturalH * 0.5));
+    intermediateCanvas = document.createElement('canvas');
+    intermediateCanvas.width = midW;
+    intermediateCanvas.height = midH;
+    const midCtx = intermediateCanvas.getContext('2d');
+    if (midCtx) {
+      midCtx.imageSmoothingEnabled = true;
+      midCtx.imageSmoothingQuality = 'high';
+      midCtx.drawImage(image, 0, 0, midW, midH);
+      source = intermediateCanvas;
+    } else {
+      intermediateCanvas.width = 0;
+      intermediateCanvas.height = 0;
+      intermediateCanvas = null;
+    }
+  }
+
   const canvas = document.createElement('canvas');
   canvas.width = targetW;
   canvas.height = targetH;
 
   const ctx = canvas.getContext('2d');
   if (!ctx) {
+    if (intermediateCanvas) {
+      intermediateCanvas.width = 0;
+      intermediateCanvas.height = 0;
+    }
     canvas.width = 0;
     canvas.height = 0;
     return null;
@@ -193,10 +219,15 @@ async function downscaleOversizedImage(
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(image, 0, 0, targetW, targetH);
+  ctx.drawImage(source, 0, 0, targetW, targetH);
+
+  if (intermediateCanvas) {
+    intermediateCanvas.width = 0;
+    intermediateCanvas.height = 0;
+  }
 
   const outputMime = mimeType === 'image/png' ? 'image/png' : 'image/webp';
-  const quality = outputMime === 'image/png' ? undefined : 0.92;
+  const quality = outputMime === 'image/png' ? undefined : 0.95;
 
   const blob = await new Promise<Blob | null>((resolve) => {
     if (typeof canvas.toBlob === 'function') {

@@ -10,6 +10,8 @@ interface StudioLightFormer {
   readonly id: 'overhead' | 'key' | 'rim' | 'fill';
   /** Unit direction FROM origin TOWARD the studio light former in CSS 3D world space (+X right, -Y up, +Z toward viewer). */
   readonly dir: Vec3;
+  /** Precomputed Blinn-Phong half-vector normalize(dir + VIEW_DIR). */
+  readonly halfVec: Vec3;
   readonly colorRgb: string;
   readonly intensity: number;
   /** Broadness of the softbox panel (lower = broader softbox, higher = sharper specular strip). */
@@ -46,42 +48,38 @@ function fmt(value: number, decimals = 3): string {
   return clamp(value, 0, 1).toFixed(decimals);
 }
 
+const VIEW_DIR: Vec3 = { x: 0, y: 0, z: 1 };
+
+function makeLightFormer(
+  id: StudioLightFormer['id'],
+  x: number,
+  y: number,
+  z: number,
+  colorRgb: string,
+  intensity: number,
+  focus: number
+): StudioLightFormer {
+  const dir = normalize(x, y, z);
+  return {
+    id,
+    dir,
+    halfVec: normalize(dir.x + VIEW_DIR.x, dir.y + VIEW_DIR.y, dir.z + VIEW_DIR.z),
+    colorRgb,
+    intensity,
+    focus,
+  };
+}
+
 /**
  * Calibrated 4-light procedural studio HDRI softbox rig (no external .hdr assets).
  * Coordinates follow CSS 3D world axes: +X right, -Y up, +Z toward camera.
  */
 const STUDIO_LIGHT_FORMERS: readonly StudioLightFormer[] = [
-  {
-    id: 'overhead',
-    dir: normalize(-0.18, -0.88, 0.44),
-    colorRgb: '246, 249, 255',
-    intensity: 1.0,
-    focus: 5.5,
-  },
-  {
-    id: 'key',
-    dir: normalize(-0.68, -0.34, 0.65),
-    colorRgb: '255, 252, 246',
-    intensity: 0.92,
-    focus: 6.5,
-  },
-  {
-    id: 'rim',
-    dir: normalize(0.78, -0.28, -0.56),
-    colorRgb: '216, 231, 255',
-    intensity: 0.85,
-    focus: 8.0,
-  },
-  {
-    id: 'fill',
-    dir: normalize(0.46, 0.68, 0.56),
-    colorRgb: '230, 236, 246',
-    intensity: 0.46,
-    focus: 3.2,
-  },
+  makeLightFormer('overhead', -0.18, -0.88, 0.44, '246, 249, 255', 1.0, 5.5),
+  makeLightFormer('key', -0.68, -0.34, 0.65, '255, 252, 246', 0.92, 6.5),
+  makeLightFormer('rim', 0.78, -0.28, -0.56, '216, 231, 255', 0.85, 8.0),
+  makeLightFormer('fill', 0.46, 0.68, 0.56, '230, 236, 246', 0.46, 3.2),
 ];
-
-const VIEW_DIR: Vec3 = { x: 0, y: 0, z: 1 };
 
 /**
  * Physically-calibrated material response per chassis finish.
@@ -210,13 +208,7 @@ function evaluateSurface(
 
   for (const light of STUDIO_LIGHT_FORMERS) {
     const nDotL = Math.max(0, dot(normal, light.dir));
-    // Half-vector H = normalize(L + V)
-    const halfVec = normalize(
-      light.dir.x + VIEW_DIR.x,
-      light.dir.y + VIEW_DIR.y,
-      light.dir.z + VIEW_DIR.z
-    );
-    const nDotH = Math.max(0, dot(normal, halfVec));
+    const nDotH = Math.max(0, dot(normal, light.halfVec));
     const specTerm = Math.pow(nDotH, glossExponent * (light.focus / 6));
 
     if (light.id === 'rim') {
@@ -444,17 +436,19 @@ export function computeStudioLighting(
   const cameraPlateauHighlight = `linear-gradient(${(backAngleDeg + 20) % 360}deg, rgba(255, 253, 248, ${fmt(backPeak * 1.15)}) 0%, rgba(255, 255, 255, 0) 46%, rgba(216, 231, 255, ${fmt(backRim * 1.1)}) 100%)`;
 
   // Grounded studio drop shadow shifts softly opposite the overhead/key light vector
-  const shadowX = Math.round(14 + frontN.x * 18);
-  const shadowY = Math.round(38 + Math.abs(frontN.y) * 14);
-  const shadowAlpha = isTransparentBackdrop ? 0.34 : 0.28 + (1 - toneNormalized) * 0.2;
-  const castShadow = `${shadowX}px ${shadowY}px 82px rgba(0, 0, 0, ${fmt(shadowAlpha, 2)})`;
+  const shadowX = Math.round(12 + frontN.x * 16);
+  const shadowY = Math.round(30 + Math.abs(frontN.y) * 12);
+  const shadowAlpha = isTransparentBackdrop ? 0.24 : 0.15 + (1 - toneNormalized) * 0.24;
+  const castShadow = `${shadowX}px ${shadowY}px 62px rgba(0, 0, 0, ${fmt(shadowAlpha, 2)})`;
 
   // Subtle calibrated studio cyclorama softbox falloff behind the 3D device (fades cleanly to 0 inside stage bounds)
   const ambientStageGlow = isTransparentBackdrop
     ? 'none'
-    : toneNormalized >= 0.52
-      ? `radial-gradient(ellipse 42% 32% at 46% 36%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 100%), radial-gradient(ellipse 34% 30% at 62% 46%, rgba(226, 236, 252, 0.2) 0%, rgba(226, 236, 252, 0) 100%)`
-      : `radial-gradient(ellipse 44% 34% at 46% 36%, rgba(235, 242, 255, 0.08) 0%, rgba(235, 242, 255, 0) 100%), radial-gradient(ellipse 36% 32% at 62% 46%, rgba(196, 216, 255, 0.055) 0%, rgba(196, 216, 255, 0) 100%)`;
+    : toneNormalized >= 0.92
+      ? 'none'
+      : toneNormalized >= 0.52
+        ? `radial-gradient(ellipse 42% 32% at 46% 36%, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0) 100%), radial-gradient(ellipse 34% 30% at 62% 46%, rgba(226, 236, 252, 0.16) 0%, rgba(226, 236, 252, 0) 100%)`
+        : `radial-gradient(ellipse 44% 34% at 46% 36%, rgba(235, 242, 255, 0.08) 0%, rgba(235, 242, 255, 0) 100%), radial-gradient(ellipse 36% 32% at 62% 46%, rgba(196, 216, 255, 0.055) 0%, rgba(196, 216, 255, 0) 100%)`;
 
   return {
     frontGlassBackground,

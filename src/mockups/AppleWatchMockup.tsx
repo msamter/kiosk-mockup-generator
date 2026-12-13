@@ -8,14 +8,14 @@ import {
   RotateCw,
   X,
 } from 'lucide-react';
-import { useFrameDropZone } from '../../hooks/useFrameDropZone';
-import { useIframeStatus } from '../../hooks/useIframeStatus';
-import { FrameOverride } from '../../types/assets';
+import { useFrameDropZone } from '../hooks/useFrameDropZone';
+import { useIframeStatus } from '../hooks/useIframeStatus';
+import { FrameOverride } from '../types/assets';
 import {
   BEZEL_FINISHES,
   BezelFinishId,
   getAdaptiveDeviceShadow,
-} from '../../types/studio';
+} from '../types/studio';
 
 interface AppleWatchMockupProps {
   frameIndex: number;
@@ -157,7 +157,7 @@ export const AppleWatchMockup: React.FC<AppleWatchMockupProps> = React.memo(
           height: `${screenHeightPx}px`,
           borderRadius: `${activeScreenRadiusPx}px`,
           colorScheme: 'dark',
-          contain: 'layout style paint',
+          isolation: 'isolate',
         }}
         className="relative overflow-hidden bg-[#070709] select-none"
       >

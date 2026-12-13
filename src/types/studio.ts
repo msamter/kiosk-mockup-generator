@@ -1213,11 +1213,11 @@ export const SCENE_STAGE_LABELS: Record<StudioPageId, string> = {
 };
 
 export const SCENE_LAYOUT_CLASSES: Record<StudioPageId, string> = {
-  1: 'flex flex-row items-center justify-center gap-6',
-  2: 'flex flex-row items-center justify-center gap-6',
-  3: 'flex flex-row items-center justify-center gap-6',
-  4: 'flex flex-row items-center justify-center gap-6',
-  6: 'flex flex-row items-center justify-center gap-6',
+  1: 'flex flex-row items-center justify-center gap-8',
+  2: 'flex flex-row items-center justify-center gap-8',
+  3: 'flex flex-row items-center justify-center gap-8',
+  4: 'flex flex-row items-center justify-center gap-8',
+  6: 'flex flex-row items-center justify-center gap-8',
   8: 'grid grid-cols-[repeat(4,max-content)] gap-8 items-center justify-items-center',
   12: 'grid grid-cols-[repeat(6,max-content)] gap-12 items-center justify-items-center',
   16: 'grid grid-cols-[repeat(8,max-content)] gap-12 items-center justify-items-center',
@@ -1336,6 +1336,13 @@ export const BACKGROUND_PRESETS: readonly BackgroundPreset[] = [
     swatchColor: '#C9CACF',
     swatchRim: '#E4E6EA',
   },
+  {
+    id: 'off-white',
+    label: 'Off White',
+    tone: 100,
+    swatchColor: '#F7F7F8',
+    swatchRim: '#CFD0D5',
+  },
 ];
 
 export const BEZEL_FINISHES: Record<BezelFinishId, BezelFinishConfig> = {
@@ -1392,20 +1399,40 @@ function neutralRgb(value: number): string {
   return `rgb(${clamped}, ${clamped}, ${clamped})`;
 }
 
+function getStudioToneLevels(tone: number): {
+  centerVal: number;
+  midVal: number;
+  edgeVal: number;
+} {
+  const clamped = Math.max(0, Math.min(100, tone));
+  if (clamped <= 88) {
+    const t = clamped / 100;
+    return {
+      centerVal: lerp(24, 240, t),
+      midVal: lerp(14, 226, t),
+      edgeVal: lerp(7, 212, t),
+    };
+  }
+
+  // Smoothly elevate Silver (88) to crisp achromatic Off White (100)
+  const upperT = (clamped - 88) / 12;
+  return {
+    centerVal: lerp(214, 253, upperT),
+    midVal: lerp(201, 249, upperT),
+    edgeVal: lerp(187, 244, upperT),
+  };
+}
+
 /**
  * Generates a strictly 100% neutral achromatic studio gradient (R === G === B)
- * smoothly interpolating from Dark Black (0) to Light Grey (100).
+ * smoothly interpolating from Dark Black (0) through Silver (88) to Off White (100).
  */
 export function getStudioBackgroundStyle(tone: number): {
   background: string;
   solidEdge: string;
   isLightSurface: boolean;
 } {
-  const t = Math.max(0, Math.min(100, tone)) / 100;
-
-  const centerVal = lerp(24, 240, t);
-  const midVal = lerp(14, 226, t);
-  const edgeVal = lerp(7, 212, t);
+  const { centerVal, midVal, edgeVal } = getStudioToneLevels(tone);
 
   const center = neutralRgb(centerVal);
   const mid = neutralRgb(midVal);
@@ -1438,8 +1465,7 @@ export function getAdaptiveCornerTextColor(
   }
 
   const clampedTone = Math.max(0, Math.min(100, tone));
-  const t = clampedTone / 100;
-  const cornerEdgeVal = lerp(7, 212, t);
+  const { edgeVal: cornerEdgeVal } = getStudioToneLevels(clampedTone);
   const s = cornerEdgeVal / 255;
   const luminance = s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
 
@@ -1450,16 +1476,16 @@ export function getAdaptiveCornerTextColor(
     return neutralRgb(Math.max(232, Math.min(255, subtleStep)));
   }
 
-  // Light / mid-grey backdrops (Mid Grey -> Silver): crisp high-contrast dark offset
-  const darkStep = lerp(10, 28, Math.max(0, Math.min(1, (clampedTone - 54) / 46)));
+  // Light / mid-grey backdrops (Mid Grey -> Silver -> Off White): crisp high-contrast dark offset
+  const darkStep = lerp(10, 24, Math.max(0, Math.min(1, (clampedTone - 54) / 46)));
   return neutralRgb(darkStep);
 }
 
 export type DeviceShadowVariant = 'phone' | 'window';
 
 /**
- * Computes realistic grounded multi-layer drop shadows that adapt seamlessly
- * between dark obsidian and bright light-grey studio backdrops.
+ * Computes clean, restrained multi-layer drop shadows that adapt seamlessly
+ * between dark obsidian and off-white studio backdrops without muddy blur halos.
  */
 export function getAdaptiveDeviceShadow(
   tone: number,
@@ -1474,24 +1500,25 @@ export function getAdaptiveDeviceShadow(
     return '';
   }
 
+  const isBright = t > 0.5;
   const hairline =
     variant === 'window'
-      ? `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(t > 0.5 ? 0.12 : 0.12).toFixed(3)})`
+      ? `0 0 0 1px rgba(${isBright ? '0, 0, 0' : '255, 255, 255'}, ${(isBright ? 0.105 : 0.115).toFixed(3)})`
       : bezel === 'black'
-        ? `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(t > 0.5 ? 0.1 : 0.095).toFixed(3)})`
-        : `0 0 0 1px rgba(${t > 0.5 ? '0, 0, 0' : '255, 255, 255'}, ${(t > 0.5 ? 0.11 : 0.14).toFixed(3)})`;
+        ? `0 0 0 1px rgba(${isBright ? '0, 0, 0' : '255, 255, 255'}, ${(isBright ? 0.095 : 0.09).toFixed(3)})`
+        : `0 0 0 1px rgba(${isBright ? '0, 0, 0' : '255, 255, 255'}, ${(isBright ? 0.105 : 0.135).toFixed(3)})`;
 
   if (lightweight) {
-    const denseOpacity = (0.34 - t * 0.2).toFixed(3);
-    return `${hairline}, 0 8px 18px -6px rgba(0, 0, 0, ${denseOpacity})`;
+    const denseOpacity = (0.3 - t * 0.19).toFixed(3);
+    return `${hairline}, 0 6px 14px -6px rgba(0, 0, 0, ${denseOpacity})`;
   }
 
-  const contactOpacity = (0.38 - t * 0.23).toFixed(3);
-  const liftOpacity = (0.34 - t * 0.21).toFixed(3);
+  const contactOpacity = (0.34 - t * 0.23).toFixed(3);
+  const liftOpacity = (0.28 - t * 0.195).toFixed(3);
 
   return [
     hairline,
-    `0 8px 20px -6px rgba(0, 0, 0, ${contactOpacity})`,
-    `0 22px 46px -14px rgba(0, 0, 0, ${liftOpacity})`,
+    `0 6px 16px -6px rgba(0, 0, 0, ${contactOpacity})`,
+    `0 18px 34px -14px rgba(0, 0, 0, ${liftOpacity})`,
   ].join(', ');
 }

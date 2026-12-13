@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
-export interface VisibleViewportMetrics {
+interface VisibleViewportMetrics {
   width: number;
   height: number;
   top: number;
@@ -63,16 +63,13 @@ function applyViewportCssVars(metrics: VisibleViewportMetrics): void {
 }
 
 /**
- * Tracks the exact visible viewport rectangle across desktop, tablet (iPadOS/Android),
- * mobile browsers, and embedded preview frames so bottom-anchored controls never get
- * clipped below browser toolbars, safe areas, or layout-viewport overflow.
+ * Syncs exact visible viewport CSS custom properties across desktop, tablet (iPadOS/Android),
+ * mobile browsers, and embedded preview frames with zero React state re-renders.
  */
-export function useVisualViewport(): VisibleViewportMetrics {
-  const [metrics, setMetrics] = useState<VisibleViewportMetrics>(() => {
-    const initial = readVisibleViewport();
-    applyViewportCssVars(initial);
-    return initial;
-  });
+export function useVisualViewport(): void {
+  useLayoutEffect(() => {
+    applyViewportCssVars(readVisibleViewport());
+  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -83,16 +80,7 @@ export function useVisualViewport(): VisibleViewportMetrics {
         if (window.scrollY !== 0 || window.scrollX !== 0) {
           window.scrollTo(0, 0);
         }
-        const next = readVisibleViewport();
-        applyViewportCssVars(next);
-        setMetrics((prev) =>
-          prev.width === next.width &&
-          prev.height === next.height &&
-          prev.top === next.top &&
-          prev.bottomOffset === next.bottomOffset
-            ? prev
-            : next
-        );
+        applyViewportCssVars(readVisibleViewport());
       });
     };
 
@@ -119,6 +107,4 @@ export function useVisualViewport(): VisibleViewportMetrics {
       vv?.removeEventListener('scroll', syncViewport);
     };
   }, []);
-
-  return metrics;
 }

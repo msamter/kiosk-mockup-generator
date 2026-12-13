@@ -24,7 +24,7 @@ This file defines the architecture, design tokens, accessibility bar, and securi
 
 ### Architecture & Performance Invariants
 
-- **Lazy-loaded mockup stages:** Keep `AppleWatchMockup`, `DesktopMockup`, `DynamicStage`, `LiveActionStage`, `TabletMockup`, and `WatchMockup` lazy-loaded in `src/components/StageComposition.tsx` so the default phone bundle stays lean.
+- **Lazy-loaded mockup stages:** Keep `AppleWatchMockup`, `DesktopMockup`, `DynamicStage`, `FreefallStage`, `LiveActionStage`, `TabletMockup`, and `WatchMockup` lazy-loaded in `src/stages/StageComposition.tsx` so the default phone bundle stays lean.
 - **Zero-rerender stage scaling:** User zoom (`75%`–`110%`) mutates `--stage-user-scale` on `.studio-stage-scaler` via `requestAnimationFrame` in `StudioControls.tsx`, combined with `--stage-fit-scale` from `useViewportScale.ts`. Do not lift live slider drag values into `App` React state.
 - **Viewport lock:** The root shell is fixed to `min(100dvh, var(--app-viewport-height, 100dvh))` driven by `useVisualViewport` (`--app-viewport-top`, `--app-viewport-height`, `--app-viewport-bottom-offset`) and dock metrics (`--studio-dock-height`, `--studio-dock-top-offset`, `--studio-dock-available-above`). Never introduce page scroll on `html`/`body`/`#root`.
 - **Single source of truth for scenes:** Register any new theme or scene across all maps in `src/types/studio.ts` (`THEME_SCENES`, `STUDIO_THEMES`, `SCENE_FRAME_COUNTS`, `SCENE_BUTTON_LABELS`, `SCENE_VISIBLE_COUNTS`, `SCENE_FRAME_INDICES`, `SCENE_STAGE_LABELS`, `SCENE_LAYOUT_CLASSES`) and `SCENE_LOCKUPS` in `src/hooks/useViewportScale.ts`.

@@ -8,16 +8,16 @@ import {
   RotateCw,
   X,
 } from 'lucide-react';
-import { useFrameDropZone } from '../../hooks/useFrameDropZone';
-import { useIframeStatus } from '../../hooks/useIframeStatus';
-import { FrameOverride } from '../../types/assets';
+import { useFrameDropZone } from '../hooks/useFrameDropZone';
+import { useIframeStatus } from '../hooks/useIframeStatus';
+import { FrameOverride } from '../types/assets';
 import {
   BEZEL_FINISHES,
   BezelFinishId,
   getAdaptiveDeviceShadow,
   TERMINAL_SCENE_LAYOUTS,
   TerminalSceneId,
-} from '../../types/studio';
+} from '../types/studio';
 
 interface DesktopMockupProps {
   formFactor: TerminalSceneId;
@@ -185,7 +185,7 @@ export const DesktopMockup: React.FC<DesktopMockupProps> = React.memo(
           width: `${spec.screenWidth}px`,
           height: `${spec.screenHeight}px`,
           colorScheme: 'dark',
-          contain: 'layout style paint',
+          isolation: 'isolate',
         }}
         className={`relative overflow-hidden bg-[#0a0a0c] select-none ${screenRadiusClass}`}
       >

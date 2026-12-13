@@ -75,13 +75,16 @@ export const StudioRangeSlider: React.FC<StudioRangeSliderProps> = React.memo(
             setIsDragging(false);
             window.removeEventListener('pointerup', finish);
             window.removeEventListener('pointercancel', finish);
+            window.removeEventListener('blur', finish);
             cleanupPointerRef.current = null;
           };
           window.addEventListener('pointerup', finish, { once: true });
           window.addEventListener('pointercancel', finish, { once: true });
+          window.addEventListener('blur', finish, { once: true });
           cleanupPointerRef.current = () => {
             window.removeEventListener('pointerup', finish);
             window.removeEventListener('pointercancel', finish);
+            window.removeEventListener('blur', finish);
           };
         }
         onPointerDown?.(event);

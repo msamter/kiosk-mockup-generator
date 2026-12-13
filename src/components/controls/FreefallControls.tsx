@@ -47,13 +47,37 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
     onClose,
   }) => {
     const pointerCleanupRef = useRef<(() => void) | null>(null);
+    const restoreFocusRafRef = useRef<number | null>(null);
 
     useEffect(() => {
       return () => {
         pointerCleanupRef.current?.();
         pointerCleanupRef.current = null;
+        if (restoreFocusRafRef.current !== null) {
+          cancelAnimationFrame(restoreFocusRafRef.current);
+          restoreFocusRafRef.current = null;
+        }
       };
     }, []);
+
+    const closeAndRestoreFocus = useCallback(() => {
+      onClose();
+      if (restoreFocusRafRef.current !== null) {
+        cancelAnimationFrame(restoreFocusRafRef.current);
+      }
+      restoreFocusRafRef.current = requestAnimationFrame(() => {
+        restoreFocusRafRef.current = null;
+        const triggers = document.querySelectorAll<HTMLButtonElement>(
+          '[data-freefall-toggle-trigger="true"]'
+        );
+        for (const trigger of triggers) {
+          if (trigger.offsetParent !== null) {
+            trigger.focus();
+            return;
+          }
+        }
+      });
+    }, [onClose]);
 
     useEffect(() => {
       if (!isOpen) return;
@@ -61,30 +85,32 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
         if (event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
-          onClose();
+          closeAndRestoreFocus();
         }
       };
       window.addEventListener('keydown', handleKeyDown);
       return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, onClose]);
+    }, [isOpen, closeAndRestoreFocus]);
 
     const handleSliderPointerDown = useCallback(() => {
       pointerCleanupRef.current?.();
       onInteractingChange(true);
 
+      let active = true;
       const finish = () => {
+        if (!active) return;
+        active = false;
         onInteractingChange(false);
         window.removeEventListener('pointerup', finish);
         window.removeEventListener('pointercancel', finish);
+        window.removeEventListener('blur', finish);
         pointerCleanupRef.current = null;
       };
 
       window.addEventListener('pointerup', finish, { once: true });
       window.addEventListener('pointercancel', finish, { once: true });
-      pointerCleanupRef.current = () => {
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('pointercancel', finish);
-      };
+      window.addEventListener('blur', finish, { once: true });
+      pointerCleanupRef.current = finish;
     }, [onInteractingChange]);
 
     const handleChangeX = useCallback(
@@ -212,7 +238,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
               disabled={isZero}
               aria-label="Reset X, Y, Z rotation to 0 degrees"
               title="Reset rotation (0°, 0°, 0°)"
-              className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[11px] font-semibold m3-spring transition-[background-color,color,opacity,transform] duration-150 active:scale-95 studio-focus-ring ${
+              className={`relative before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1 inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[11px] font-semibold m3-spring transition-[background-color,color,opacity,transform] duration-150 active:scale-95 studio-focus-ring ${
                 isZero
                   ? 'opacity-35 cursor-not-allowed'
                   : iconBtn
@@ -223,10 +249,10 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={closeAndRestoreFocus}
               aria-label="Hide Dynamic 3D controls"
               title="Hide controls"
-              className={`inline-flex items-center justify-center w-8 h-8 rounded-full m3-spring transition-[background-color,color,transform] duration-150 active:scale-90 studio-focus-ring ${iconBtn}`}
+              className={`relative before:content-[''] before:absolute before:-inset-1.5 inline-flex items-center justify-center w-8 h-8 rounded-full m3-spring transition-[background-color,color,transform] duration-150 active:scale-90 studio-focus-ring ${iconBtn}`}
             >
               <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </button>
@@ -269,7 +295,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
                 onClick={() => handleResetAxis(axis.key)}
                 title={`Reset ${axis.label} axis to 0°`}
                 aria-label={`Reset ${axis.label} axis from ${axis.value} degrees to 0 degrees`}
-                className={`font-mono-tabular tabular-nums text-[11px] font-semibold w-[48px] h-7 px-1 rounded-full text-right shrink-0 transition-colors duration-150 studio-focus-ring ${valueBtnIdle}`}
+                className={`relative before:content-[''] before:absolute before:-inset-y-2 before:-inset-x-0.5 font-mono-tabular tabular-nums text-[11px] font-semibold w-[48px] h-7 px-1 rounded-full text-right shrink-0 transition-colors duration-150 studio-focus-ring ${valueBtnIdle}`}
               >
                 {axis.value}°
               </button>
@@ -312,7 +338,7 @@ export const FreefallControls: React.FC<FreefallControlsProps> = React.memo(
                       onClick={() => handleApplyPreset(preset.rotation)}
                       aria-pressed={isMatch}
                       title={`${preset.label} (${preset.rotation.x}°, ${preset.rotation.y}°, ${preset.rotation.z}°)`}
-                      className={`flex-1 inline-flex items-center justify-center h-8 px-1.5 text-[11px] font-semibold tracking-tight m3-spring transition-[border-radius,background-color,color,transform] duration-200 active:scale-95 studio-focus-ring ${radius} ${surface}`}
+                      className={`relative before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-0.5 flex-1 inline-flex items-center justify-center h-8 px-1.5 text-[11px] font-semibold tracking-tight m3-spring transition-[border-radius,background-color,color,transform] duration-200 active:scale-95 studio-focus-ring ${radius} ${surface}`}
                     >
                       {preset.label}
                     </button>

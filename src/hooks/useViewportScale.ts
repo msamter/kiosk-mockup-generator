@@ -45,32 +45,43 @@ export interface ResponsiveHourglassLayout {
   gapPx: number;
 }
 
+export interface NativePhoneScreenSize {
+  width: number;
+  height: number;
+}
+
 export interface ViewportStageLayout {
   fitScale: number;
+  nativePhoneScreen: NativePhoneScreenSize | null;
   responsiveGrid: ResponsiveGridLayout | null;
   responsiveCharismaWave: ResponsiveCharismaWaveLayout | null;
   responsiveHourglass: ResponsiveHourglassLayout | null;
 }
 
-const DEFAULT_DESKTOP_MARGIN_X = 88;
-const DEFAULT_DESKTOP_MARGIN_Y = 168;
+const DEFAULT_DESKTOP_MARGIN_X = 80;
+const DEFAULT_DESKTOP_MARGIN_Y = 140;
 
 const MOBILE_PORTRAIT_MAX_WIDTH = 768;
-const MOBILE_GRID_PHONE_WIDTH = 420;
-const MOBILE_GRID_PHONE_HEIGHT = 824;
+const MOBILE_GRID_PHONE_WIDTH = 380;
+const MOBILE_GRID_PHONE_HEIGHT = 796;
 const MOBILE_GRID_GAP_PX = 24;
 const MOBILE_STAGE_MARGIN_X = 20;
-const MOBILE_STAGE_MARGIN_Y = 44;
+const MOBILE_STAGE_MARGIN_Y = 36;
+
+const PHONE_BEZEL_EXTRA_PX = 14;
+const PHONE_BASE_SCREEN_W = 360;
+const PHONE_BASE_SCREEN_H = 780;
+const MIN_NATIVE_PHONE_SCREEN_W = 320;
 
 const SCENE_LOCKUPS: Record<StudioPageId, SceneLockupConfig> = {
-  1: { width: 420, height: 824, mobileMarginX: 32, mobileMarginY: 128 },
-  2: { width: 840, height: 824, mobileMarginX: 28, mobileMarginY: 124 },
-  3: { width: 1260, height: 824, mobileMarginX: 28, mobileMarginY: 122 },
-  4: { width: 1680, height: 824, mobileMarginX: 28, mobileMarginY: 120 },
-  6: { width: 2532, height: 824, mobileMarginX: 24, mobileMarginY: 120 },
-  8: { width: 1684, height: 1648, mobileMarginX: 24, mobileMarginY: 120 },
-  12: { width: 2656, height: 1680, mobileMarginX: 24, mobileMarginY: 120 },
-  16: { width: 3552, height: 1680, mobileMarginX: 24, mobileMarginY: 120 },
+  1: { width: 374, height: 794, mobileMarginX: 28, mobileMarginY: 112 },
+  2: { width: 780, height: 794, mobileMarginX: 24, mobileMarginY: 112 },
+  3: { width: 1186, height: 794, mobileMarginX: 24, mobileMarginY: 112 },
+  4: { width: 1592, height: 794, mobileMarginX: 24, mobileMarginY: 112 },
+  6: { width: 2404, height: 794, mobileMarginX: 24, mobileMarginY: 112 },
+  8: { width: 1592, height: 1620, mobileMarginX: 24, mobileMarginY: 112 },
+  12: { width: 2484, height: 1636, mobileMarginX: 24, mobileMarginY: 112 },
+  16: { width: 3328, height: 1636, mobileMarginX: 24, mobileMarginY: 112 },
   20: {
     width: 4160,
     height: 2340,
@@ -248,8 +259,12 @@ function computeMobilePortraitGrid(
     }
   }
 
+  const snappedScale =
+    bestScale >= 0.992 ? 1 : Math.max(0.1, Math.floor(bestScale * 30) / 30);
+
   return {
-    fitScale: bestScale,
+    fitScale: snappedScale,
+    nativePhoneScreen: null,
     responsiveGrid: {
       columns: bestCols,
       rows: bestRows,
@@ -340,6 +355,7 @@ function computeMobilePortraitStack(
 
   return {
     fitScale: bestScale,
+    nativePhoneScreen: null,
     responsiveGrid: null,
     responsiveCharismaWave: bestResult,
     responsiveHourglass: null,
@@ -417,6 +433,7 @@ function computeMobilePortraitWave(
 
   return {
     fitScale: bestScale,
+    nativePhoneScreen: null,
     responsiveGrid: null,
     responsiveCharismaWave: bestResult,
     responsiveHourglass: null,
@@ -463,6 +480,7 @@ function computeMobilePortraitHourglass(
 
   return {
     fitScale: bestScale,
+    nativePhoneScreen: null,
     responsiveGrid: null,
     responsiveCharismaWave: null,
     responsiveHourglass: {
@@ -497,9 +515,9 @@ function readSafeStageDimensions(
 ): ViewportMetrics {
   const { winW, winH } = readVisibleWindowDimensions();
 
-  const defaultTopChrome = winW < 640 ? 60 : 68;
-  const defaultDockTopOffset = winW < 640 ? 80 : 88;
-  const defaultBottomPad = winW < 640 ? 28 : 32;
+  const defaultTopChrome = winW < 640 ? 52 : 56;
+  const defaultDockTopOffset = winW < 640 ? 76 : 82;
+  const defaultBottomPad = winW < 640 ? 16 : 20;
 
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return {
@@ -562,7 +580,7 @@ function readSafeStageDimensions(
   const bottomClearance = Math.max(
     computedPadBottom,
     effectiveDockTopOffset + defaultBottomPad,
-    (winW < 640 ? 112 : 128) + dockShellBottomPad
+    (winW < 640 ? 92 : 102) + dockShellBottomPad
   );
 
   const containerInnerH = Math.round(containerHeight - computedPadTop - computedPadBottom);
@@ -592,6 +610,8 @@ export function useViewportScale(
   const [viewport, setViewport] = useState<ViewportMetrics>(() =>
     readSafeStageDimensions(stageContainerRef?.current ?? null)
   );
+
+  const isEdgeBleedScene = activeScene === 20 || activeScene === 'wave-20';
 
   useEffect(() => {
     if (freeze) return;
@@ -635,7 +655,7 @@ export function useViewportScale(
       window.removeEventListener('studio-dock-metrics', measure);
       window.visualViewport?.removeEventListener('resize', measure);
     };
-  }, [stageContainerRef, freeze, activeScene]);
+  }, [stageContainerRef, freeze, isEdgeBleedScene]);
 
   return useMemo(() => {
     const isPortraitMobile =
@@ -679,12 +699,12 @@ export function useViewportScale(
       lockup.fitMode === 'cover'
         ? 0
         : isTablet
-          ? 28
+          ? 16
           : (isMobile ? lockup.mobileMarginY : baseDesktopMarginY) === 0
             ? 0
             : isMobile
-              ? 20
-              : 32;
+              ? 12
+              : 14;
     const availableWidth =
       lockup.fitMode === 'cover'
         ? Math.max(240, viewport.windowWidth)
@@ -693,15 +713,65 @@ export function useViewportScale(
       lockup.fitMode === 'cover'
         ? Math.max(160, viewport.windowHeight)
         : Math.max(160, viewport.height - marginY);
+
+    // For single-row 2D smartphone scenes, prefer crisp 1:1 native pixel-grid dimensions (320-360px wide)
+    // whenever they fit without CSS transform scaling, eliminating OOPIF fractional-scale blur.
+    if (
+      activeScene === 1 ||
+      activeScene === 2 ||
+      activeScene === 3 ||
+      activeScene === 4 ||
+      activeScene === 6
+    ) {
+      const phoneCount = activeScene;
+      const gapPx = 32;
+      const maxScreenH = Math.floor((availableHeight - PHONE_BEZEL_EXTRA_PX) / 2) * 2;
+      const maxScreenW =
+        Math.floor(
+          ((availableWidth - (phoneCount - 1) * gapPx) / phoneCount - PHONE_BEZEL_EXTRA_PX) / 2
+        ) * 2;
+      const wFromH = Math.floor(((Math.min(PHONE_BASE_SCREEN_H, maxScreenH) * 9) / 19.5) / 2) * 2;
+      const nativeW = Math.min(PHONE_BASE_SCREEN_W, maxScreenW, wFromH);
+      const nativeH = Math.min(
+        PHONE_BASE_SCREEN_H,
+        Math.floor(((nativeW * 19.5) / 9) / 2) * 2
+      );
+
+      if (nativeW >= PHONE_BASE_SCREEN_W && nativeH >= PHONE_BASE_SCREEN_H) {
+        return {
+          fitScale: 1,
+          nativePhoneScreen: null,
+          responsiveGrid: null,
+          responsiveCharismaWave: null,
+          responsiveHourglass: null,
+        };
+      }
+
+      if (nativeW >= MIN_NATIVE_PHONE_SCREEN_W && nativeH >= 692) {
+        return {
+          fitScale: 1,
+          nativePhoneScreen: { width: nativeW, height: nativeH },
+          responsiveGrid: null,
+          responsiveCharismaWave: null,
+          responsiveHourglass: null,
+        };
+      }
+    }
+
     const rawScale =
       lockup.fitMode === 'cover'
         ? Math.min(1, Math.max(availableWidth / lockup.width, availableHeight / lockup.height))
         : Math.min(1, availableWidth / lockup.width, availableHeight / lockup.height);
+    // Quantize downscale factors to 1/30 increments (360*k/30 = 12k, 780*k/30 = 26k: exact even pixels)
+    // so scaled cross-origin iframes align cleanly to the physical pixel grid instead of subpixel offsets.
     const safeScale = Number.isFinite(rawScale)
-      ? Math.round(Math.max(0.1, Math.min(1, rawScale)) * 10000) / 10000
+      ? rawScale >= 0.992
+        ? 1
+        : Math.max(0.1, Math.round((Math.floor(rawScale * 30) / 30) * 10000) / 10000)
       : 1;
     return {
       fitScale: safeScale,
+      nativePhoneScreen: null,
       responsiveGrid: null,
       responsiveCharismaWave: null,
       responsiveHourglass: null,

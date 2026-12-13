@@ -60,10 +60,17 @@ export const CornerTextPopover: React.FC<CornerTextPopoverProps> = React.memo(
       }
       restoreFocusRafRef.current = requestAnimationFrame(() => {
         restoreFocusRafRef.current = null;
-        const trigger = document.querySelector<HTMLButtonElement>(
+        const primaryTrigger = document.querySelector<HTMLButtonElement>(
           '[data-corner-text-trigger="true"]'
         );
-        trigger?.focus();
+        if (primaryTrigger && primaryTrigger.offsetParent !== null) {
+          primaryTrigger.focus();
+          return;
+        }
+        const fallbackTrigger = document.querySelector<HTMLButtonElement>(
+          '[data-mobile-panel-trigger="more"]'
+        );
+        fallbackTrigger?.focus();
       });
     }, [onClose]);
 
@@ -147,7 +154,7 @@ export const CornerTextPopover: React.FC<CornerTextPopoverProps> = React.memo(
         : isLightSurface
           ? 'bg-black/[0.05] text-neutral-700 hover:bg-black/[0.1] hover:text-neutral-950'
           : 'bg-white/[0.07] text-neutral-300 hover:bg-white/[0.14] hover:text-white';
-      return `inline-flex items-center justify-center h-8 px-2.5 text-[11px] font-semibold tracking-tight m3-spring transition-[border-radius,background-color,color,transform] duration-200 active:scale-95 studio-focus-ring ${radius} ${surface}`;
+      return `relative before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-0.5 inline-flex items-center justify-center h-8 px-2.5 text-[11px] font-semibold tracking-tight m3-spring transition-[border-radius,background-color,color,transform] duration-200 active:scale-95 studio-focus-ring ${radius} ${surface}`;
     };
 
     const hasText = text.trim().length > 0;
@@ -159,7 +166,7 @@ export const CornerTextPopover: React.FC<CornerTextPopoverProps> = React.memo(
         role="dialog"
         aria-modal="false"
         aria-label="Top-left corner text"
-        className={`m3-menu-enter origin-bottom absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-3 z-50 w-[min(92vw,360px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px))] sm:max-h-[min(60dvh,var(--studio-dock-available-above,340px))] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-2xl p-4 ${
+        className={`m3-menu-enter origin-bottom absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 lg:left-auto lg:translate-x-0 lg:right-3 z-50 w-[min(92vw,360px)] max-h-[min(55dvh,var(--studio-dock-available-above,320px))] sm:max-h-[min(60dvh,var(--studio-dock-available-above,340px))] overflow-y-auto overscroll-contain rounded-[24px] border backdrop-blur-2xl p-4 ${
           isLightSurface ? 'm3-scrollbar-light' : 'm3-scrollbar-dark'
         } ${panelSurface}`}
       >
@@ -250,7 +257,7 @@ export const CornerTextPopover: React.FC<CornerTextPopoverProps> = React.memo(
                 onClearText();
                 inputRef.current?.focus();
               }}
-              className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-full text-[11px] font-medium shrink-0 transition-colors studio-focus-ring ${secondaryBtn}`}
+              className={`inline-flex items-center gap-1.5 min-h-[44px] h-11 px-3 rounded-full text-[11px] font-medium shrink-0 transition-colors studio-focus-ring ${secondaryBtn}`}
             >
               <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Clear</span>

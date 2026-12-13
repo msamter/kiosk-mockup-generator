@@ -26,14 +26,13 @@ interface CaptureStageOptions {
 }
 
 const METADATA_TIMEOUT_MS = 6000;
-const MIN_CAPTURE_RESOLUTION_MULTIPLIER = 2;
 const MAX_CAPTURE_DPR = 3;
 const MAX_EXPORT_WIDTH = 7680;
 const MAX_EXPORT_HEIGHT = 4320;
 
 function getCaptureBackingScale(): number {
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-  return Math.min(Math.max(dpr, MIN_CAPTURE_RESOLUTION_MULTIPLIER), MAX_CAPTURE_DPR);
+  return Math.min(dpr, MAX_CAPTURE_DPR);
 }
 
 function waitAnimationFrame(): Promise<void> {
@@ -229,7 +228,8 @@ function frameCanvasToAspectRatio(
   transparentBackground: boolean,
   backdropEdgeColor: string,
   contentBounds?: { widthRatio: number; heightRatio: number } | null,
-  resolutionMultiplier = getCaptureBackingScale()
+  targetDpr = getCaptureBackingScale(),
+  capturedDpr = 1
 ): HTMLCanvasElement {
   const srcW = sourceCanvas.width;
   const srcH = sourceCanvas.height;
@@ -271,15 +271,26 @@ function frameCanvasToAspectRatio(
     }
   }
 
+  // Keep visual CSS layout dimensions intact while backing dimensions match Math.min(devicePixelRatio || 1, 3)
+  // without double-upscaling already-HiDPI tab captures or blurring native pixels.
+  const safeCapturedDpr = Number.isFinite(capturedDpr) && capturedDpr > 0 ? capturedDpr : 1;
+  const cssW = Math.max(1, Math.round(baseW / safeCapturedDpr));
+  const cssH = Math.max(1, Math.round(baseH / safeCapturedDpr));
+  const desiredBackingW = Math.max(baseW, Math.round(cssW * targetDpr));
+  const desiredBackingH = Math.max(baseH, Math.round(cssH * targetDpr));
+  const requestedScale = Math.min(desiredBackingW / baseW, desiredBackingH / baseH);
+
   // Clamp multiplier to keep exported canvas within safe 8K browser memory limits
   const maxSafeMultiplier = Math.min(
-    resolutionMultiplier,
+    requestedScale,
     MAX_EXPORT_WIDTH / Math.max(1, baseW),
     MAX_EXPORT_HEIGHT / Math.max(1, baseH)
   );
   const scale = Number.isFinite(maxSafeMultiplier) && maxSafeMultiplier > 1 ? maxSafeMultiplier : 1;
 
   if (baseW === srcW && baseH === srcH && scale === 1) {
+    sourceCanvas.style.width = `${cssW}px`;
+    sourceCanvas.style.height = `${cssH}px`;
     return sourceCanvas;
   }
 
@@ -289,8 +300,8 @@ function frameCanvasToAspectRatio(
   const output = document.createElement('canvas');
   output.width = outW;
   output.height = outH;
-  output.style.width = `${baseW}px`;
-  output.style.height = `${baseH}px`;
+  output.style.width = `${cssW}px`;
+  output.style.height = `${cssH}px`;
 
   const outCtx = output.getContext('2d');
   if (!outCtx) return sourceCanvas;
@@ -475,11 +486,15 @@ export async function captureCleanShowcase({
       throw new Error('Captured frame returned empty dimensions.');
     }
 
+    const cssViewportW = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : width;
+    const capturedDpr = Math.max(1, width / cssViewportW);
+    const backingDpr = getCaptureBackingScale();
+
     rawCanvas = document.createElement('canvas');
     rawCanvas.width = width;
     rawCanvas.height = height;
-    rawCanvas.style.width = `${width}px`;
-    rawCanvas.style.height = `${height}px`;
+    rawCanvas.style.width = `${Math.round(width / capturedDpr)}px`;
+    rawCanvas.style.height = `${Math.round(height / capturedDpr)}px`;
 
     const ctx = rawCanvas.getContext('2d', { willReadFrequently: transparentBackground });
     if (!ctx) {
@@ -502,7 +517,8 @@ export async function captureCleanShowcase({
       transparentBackground,
       backdropEdgeColor,
       contentBounds,
-      getCaptureBackingScale()
+      backingDpr,
+      capturedDpr
     );
 
     const outWidth = finalCanvas.width;

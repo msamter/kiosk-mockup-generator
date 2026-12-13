@@ -174,7 +174,7 @@ export function loadStudioSettings(): PersistedStudioSettings {
   }
 }
 
-export function saveStudioSettings(settings: PersistedStudioSettings): void {
+function saveStudioSettings(settings: PersistedStudioSettings): void {
   const sanitized = sanitizeSettings(settings);
   const payload: VersionedSettingsPayload = {
     schemaVersion: STORAGE_SCHEMA_VERSION,

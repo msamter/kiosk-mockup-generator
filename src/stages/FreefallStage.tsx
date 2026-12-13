@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { FrameOverride } from '../../types/assets';
-import { BezelFinishId, FreefallRotation, FreefallSceneId } from '../../types/studio';
-import { computeStudioLighting } from '../../utils/studioLighting';
-import { SmartphoneMockup } from './SmartphoneMockup';
+import { FrameOverride } from '../types/assets';
+import { BezelFinishId, FreefallRotation, FreefallSceneId } from '../types/studio';
+import { computeStudioLighting } from '../utils/studioLighting';
+import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 
 interface ChassisFinishPalette {
   readonly chamferBg: string;
@@ -94,12 +94,12 @@ const CHASSIS_PALETTES: Record<BezelFinishId, ChassisFinishPalette> = {
   },
 };
 
-// Realistic flagship smartphone physical thickness (38px on a 384x822 chassis, centered at Z=0)
-const PHONE_OUTER_W = 384;
-const PHONE_OUTER_H = 822;
+// Realistic flagship smartphone physical thickness (38px on a 374x794 chassis, centered at Z=0)
+const PHONE_OUTER_W = 374;
+const PHONE_OUTER_H = 794;
 const BEZEL_DEPTH_PX = 38;
 const BEZEL_HALF_DEPTH_PX = BEZEL_DEPTH_PX / 2; // 19px
-const BEZEL_CORNER_RADIUS_PX = 50;
+const BEZEL_CORNER_RADIUS_PX = 47;
 const BEZEL_SLICE_DEPTHS: readonly number[] = Array.from(
   { length: 25 },
   (_, i) => BEZEL_HALF_DEPTH_PX - 1 - i * 1.5 // +18px down to -18px in 1.5px increments
@@ -291,26 +291,34 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
             pendingRotation = null;
           }
           if (hasMoved) {
+            hasMoved = false;
             onInteractingChange(false);
           }
           window.removeEventListener('pointermove', handlePointerMove);
           window.removeEventListener('pointerup', finishDrag);
           window.removeEventListener('pointercancel', finishDrag);
+          window.removeEventListener('blur', finishDrag);
           dragCleanupRef.current = null;
         };
 
         window.addEventListener('pointermove', handlePointerMove, { passive: true });
         window.addEventListener('pointerup', finishDrag, { once: true });
         window.addEventListener('pointercancel', finishDrag, { once: true });
+        window.addEventListener('blur', finishDrag, { once: true });
         dragCleanupRef.current = () => {
           if (pendingRafId !== null) {
             cancelAnimationFrame(pendingRafId);
             pendingRafId = null;
           }
           pendingRotation = null;
+          if (hasMoved) {
+            hasMoved = false;
+            onInteractingChange(false);
+          }
           window.removeEventListener('pointermove', handlePointerMove);
           window.removeEventListener('pointerup', finishDrag);
           window.removeEventListener('pointercancel', finishDrag);
+          window.removeEventListener('blur', finishDrag);
         };
       },
       [isCapturing, onChangeRotation, onInteractingChange]
@@ -358,7 +366,7 @@ export const FreefallStage: React.FC<FreefallStageProps> = React.memo(
           style={{
             transform: transformStr,
             transformStyle: 'preserve-3d',
-            willChange: 'transform',
+            willChange: isInteracting ? 'transform' : 'auto',
           }}
           className={
             isInteracting ? 'relative' : 'relative transition-transform duration-300 ease-out'

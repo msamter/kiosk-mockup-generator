@@ -53,10 +53,10 @@
 }
 
 .studio-stage-clearance {
-  padding-top: calc(60px + env(safe-area-inset-top, 0px) + var(--app-viewport-top, 0px));
+  padding-top: calc(52px + env(safe-area-inset-top, 0px) + var(--app-viewport-top, 0px));
   padding-bottom: max(
-    calc(7rem + env(safe-area-inset-bottom, 0px) + var(--app-viewport-bottom-offset, 0px)),
-    calc(var(--studio-dock-top-offset, 80px) + 1.75rem)
+    calc(5.75rem + env(safe-area-inset-bottom, 0px) + var(--app-viewport-bottom-offset, 0px)),
+    calc(var(--studio-dock-top-offset, 76px) + 1rem)
   );
 }
 
@@ -71,10 +71,10 @@
 
 @media (min-width: 640px) {
   .studio-stage-clearance {
-    padding-top: calc(68px + env(safe-area-inset-top, 0px) + var(--app-viewport-top, 0px));
+    padding-top: calc(56px + env(safe-area-inset-top, 0px) + var(--app-viewport-top, 0px));
     padding-bottom: max(
-      calc(8rem + env(safe-area-inset-bottom, 0px) + var(--app-viewport-bottom-offset, 0px)),
-      calc(var(--studio-dock-top-offset, 88px) + 2rem)
+      calc(6.25rem + env(safe-area-inset-bottom, 0px) + var(--app-viewport-bottom-offset, 0px)),
+      calc(var(--studio-dock-top-offset, 82px) + 1.25rem)
     );
   }
 }
@@ -97,15 +97,22 @@
   background-position: 0 0, 0 10px, 10px -10px, -10px 0;
 }
 
-/* GPU-composited stage scaling driven by CSS custom properties (zero React re-renders during slider drag) */
+/* GPU-composited stage scaling driven by CSS custom properties (zero React re-renders during slider drag).
+ * At native 1:1 scale (not actively dragging), transform: none keeps embedded <iframe> websites on the
+ * browser's native pixel grid without GPU layer promotion or fractional-scale blur. */
 .studio-stage-scaler {
   transform: scale(calc(var(--stage-fit-scale, 1) * var(--stage-user-scale, 1)));
   transform-origin: center center;
-  will-change: transform;
   transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.studio-stage-scaler[data-native-scale='true']:not([data-scaling='true']) {
+  transform: none;
+  transition: none;
+}
+
 .studio-stage-scaler[data-scaling='true'] {
+  will-change: transform;
   transition: none;
 }
 
@@ -197,12 +204,13 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Off-screen rendering deferral for large multi-frame smartphone grids (exact intrinsic dimensions prevent layout shift) */
 .studio-phone-grid-item {
   content-visibility: auto;
-  contain-intrinsic-size: 384px 822px;
+  contain-intrinsic-size: 374px 794px;
 }
 
 .studio-phone-grid-item-frameless {

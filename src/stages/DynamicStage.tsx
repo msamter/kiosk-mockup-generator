@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { FrameOverride } from '../../types/assets';
-import { BezelFinishId, DynamicSceneId } from '../../types/studio';
-import { computeStudioLighting } from '../../utils/studioLighting';
-import { SmartphoneMockup } from './SmartphoneMockup';
+import { FrameOverride } from '../types/assets';
+import { BezelFinishId, DynamicSceneId } from '../types/studio';
+import { computeStudioLighting } from '../utils/studioLighting';
+import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 
 interface DynamicPhoneItem {
   readonly frame: number;
@@ -143,7 +143,7 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
   }) => {
     const config = DYNAMIC_SCENE_CONFIGS[scene];
     const palette = EXTRUSION_FINISH_STYLES[bezelFinish];
-    const overlayRadius = showBezel ? '50px' : '32px';
+    const overlayRadius = showBezel ? '47px' : '32px';
 
     // Memoize per-frame HDRI lighting rigs so static 3D scenes incur zero per-frame computation
     const itemLights = useMemo(
@@ -210,7 +210,7 @@ export const DynamicStage: React.FC<DynamicStageProps> = React.memo(
                       style={{
                         position: 'absolute',
                         inset: 0,
-                        borderRadius: '50px',
+                        borderRadius: '47px',
                         background: isOuterSlice
                           ? `${lighting.chamferReflectionBackground}, ${palette.extrusionBg}`
                           : palette.extrusionBg,

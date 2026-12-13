@@ -8,16 +8,16 @@ import {
   RotateCw,
   X,
 } from 'lucide-react';
-import { useFrameDropZone } from '../../hooks/useFrameDropZone';
-import { useIframeStatus } from '../../hooks/useIframeStatus';
-import { FrameOverride } from '../../types/assets';
+import { useFrameDropZone } from '../hooks/useFrameDropZone';
+import { useIframeStatus } from '../hooks/useIframeStatus';
+import { FrameOverride } from '../types/assets';
 import {
   BEZEL_FINISHES,
   BezelFinishId,
   getAdaptiveDeviceShadow,
   TABLET_SIZE_SPECS,
   TabletSizeVariant,
-} from '../../types/studio';
+} from '../types/studio';
 
 interface TabletMockupProps {
   size: TabletSizeVariant;
@@ -102,7 +102,7 @@ export const TabletMockup: React.FC<TabletMockupProps> = React.memo(
           height: `${spec.screenHeight}px`,
           borderRadius: `${activeScreenRadiusPx}px`,
           colorScheme: 'dark',
-          contain: 'layout style paint',
+          isolation: 'isolate',
         }}
         className="relative overflow-hidden bg-[#0a0a0c] select-none"
       >

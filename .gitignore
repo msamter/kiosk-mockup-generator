@@ -8,8 +8,8 @@ coverage/
 !.env.example
 
 # Google AI Studio chat attachments
+aistudio/
 **/aistudio/
 assets/aistudio/
 src/assets/aistudio/
 public/assets/aistudio/
-

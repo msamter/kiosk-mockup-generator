@@ -8,19 +8,19 @@ import {
   RotateCw,
   X,
 } from 'lucide-react';
-import liveActionAudioImg from '../../assets/images/live_action_audio_1795797945911.jpg';
-import liveActionDrapedImg from '../../assets/images/live_action_draped_1795796833718.jpg';
-import liveActionGripImg from '../../assets/images/live_action_grip_1795797903508.jpg';
-import liveActionOakImg from '../../assets/images/live_action_oak_1795797904294.jpg';
-import liveActionStandImg from '../../assets/images/live_action_stand_1795797939761.jpg';
-import liveActionTableImg from '../../assets/images/live_action_table_v2_1795797944720.jpg';
-import liveActionTileImg from '../../assets/images/live_action_tile_1795797941029.jpg';
-import liveActionTuftedImg from '../../assets/images/live_action_tufted_1795797945142.jpg';
-import { useFrameDropZone } from '../../hooks/useFrameDropZone';
-import { useIframeStatus } from '../../hooks/useIframeStatus';
-import { FrameOverride } from '../../types/assets';
-import { BezelFinishId, LiveActionSceneId } from '../../types/studio';
-import { SmartphoneMockup } from './SmartphoneMockup';
+import liveActionAudioImg from '../assets/images/live_action_audio_1795797945911.jpg';
+import liveActionDrapedImg from '../assets/images/live_action_draped_1795796833718.jpg';
+import liveActionGripImg from '../assets/images/live_action_grip_1795797903508.jpg';
+import liveActionOakImg from '../assets/images/live_action_oak_1795797904294.jpg';
+import liveActionStandImg from '../assets/images/live_action_stand_1795797939761.jpg';
+import liveActionTableImg from '../assets/images/live_action_table_v2_1795797944720.jpg';
+import liveActionTileImg from '../assets/images/live_action_tile_1795797941029.jpg';
+import liveActionTuftedImg from '../assets/images/live_action_tufted_1795797945142.jpg';
+import { useFrameDropZone } from '../hooks/useFrameDropZone';
+import { useIframeStatus } from '../hooks/useIframeStatus';
+import { FrameOverride } from '../types/assets';
+import { BezelFinishId, LiveActionSceneId } from '../types/studio';
+import { SmartphoneMockup } from '../mockups/SmartphoneMockup';
 
 const LIVE_ACTION_CANVAS_WIDTH = 1376;
 const LIVE_ACTION_CANVAS_HEIGHT = 768;
@@ -361,7 +361,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
           transform: matrixTransform,
           borderRadius: `${placement.borderRadiusPx}px`,
         }}
-        className={`group overflow-hidden cursor-pointer select-none ${
+        className={`studio-screen-surface group aspect-[9/19.5] overflow-hidden cursor-pointer select-none ${
           override ? 'bg-black' : 'bg-[#f4f3f0]'
         } ${
           isDragOver && !isCapturing
@@ -379,16 +379,18 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
               alt={override.name}
               width={EMBEDDED_SCREEN_WIDTH}
               height={EMBEDDED_SCREEN_HEIGHT}
+              loading="eager"
+              fetchPriority="high"
               decoding="async"
               draggable={false}
-              className={`w-full h-full select-none ${
+              className={`block w-full h-full object-center select-none ${
                 override.fit === 'cover' ? 'object-cover' : 'object-contain'
               }`}
             />
 
             {!isCapturing && (
               <div
-                className={`absolute top-6 right-4 z-30 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ${
+                className={`absolute top-6 right-4 z-30 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-[opacity,transform] duration-150 ${
                   isSelected ? '[@media(hover:none)]:opacity-100' : ''
                 }`}
               >
@@ -408,7 +410,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
                       ? `Fit image in screen ${frameIndex}`
                       : `Fill image in screen ${frameIndex}`
                   }
-                  className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-3.5 rounded-full bg-black/75 hover:bg-black/90 text-white border border-white/15 backdrop-blur-md text-xs font-medium transition-colors studio-focus-ring"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-3.5 rounded-full bg-black/75 hover:bg-black/90 text-white border border-white/15 backdrop-blur-md text-xs font-medium transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   {override.fit === 'cover' ? (
                     <>
@@ -430,7 +432,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
                   }}
                   title="Remove custom image"
                   aria-label={`Remove custom image from screen ${frameIndex}`}
-                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-black/75 hover:bg-red-600/90 text-white border border-white/15 backdrop-blur-md transition-colors studio-focus-ring"
+                  className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-black/75 hover:bg-red-600/90 text-white border border-white/15 backdrop-blur-md transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                 >
                   <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
@@ -477,7 +479,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
                       e.stopPropagation();
                       triggerLocalReload();
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-4 rounded-full bg-white/12 hover:bg-white/20 text-xs font-medium text-white transition-colors studio-focus-ring"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-4 rounded-full bg-white/12 hover:bg-white/20 text-xs font-medium text-white transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                   >
                     <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Retry</span>
@@ -487,7 +489,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-4 rounded-full bg-white text-neutral-950 hover:bg-neutral-200 text-xs font-semibold transition-colors studio-focus-ring"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] h-11 px-4 rounded-full bg-white text-neutral-950 hover:bg-neutral-200 text-xs font-semibold transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
                   >
                     <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Open Tab</span>
@@ -509,7 +511,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
                   onSelectFrame(frameIndex);
                   onOpenAssetTray();
                 }}
-                className="flex flex-col items-center gap-3 px-6 py-5 rounded-2xl text-neutral-600 hover:text-neutral-900 transition-colors studio-focus-ring"
+                className="flex flex-col items-center gap-3 px-6 py-5 rounded-2xl text-neutral-600 hover:text-neutral-900 transition-[transform,opacity] duration-150 active:scale-95 studio-focus-ring"
               >
                 <div className="w-12 h-12 rounded-2xl border border-neutral-900/12 bg-white/80 flex items-center justify-center shadow-sm">
                   <ImagePlus className="w-5 h-5 shrink-0" aria-hidden="true" />
@@ -530,7 +532,7 @@ const EmbeddedPhotoScreen: React.FC<EmbeddedPhotoScreenProps> = React.memo(
           <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-emerald-500/20 backdrop-blur-[2px]">
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-neutral-950/90 text-white border border-emerald-400/50 shadow-xl">
               <ImagePlus className="w-4 h-4 text-emerald-300" aria-hidden="true" />
-              <span className="text-xs font-semibold tracking-tight">
+              <span className="text-xs font-semibold font-mono-tabular tabular-nums tracking-tight">
                 Drop on Frame {frameIndex}
               </span>
             </div>

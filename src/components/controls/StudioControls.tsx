@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ban,
   CaseSensitive,
@@ -9,6 +9,7 @@ import {
   Layers,
   Link2,
   Monitor,
+  MoreVertical,
   Paperclip,
   Rotate3d,
   RotateCw,
@@ -90,6 +91,16 @@ function useStageScale(
   const lastHandledResetNonceRef = useRef<number>(scaleResetNonce);
   const cleanupPointerRef = useRef<(() => void) | null>(null);
 
+  const syncNativeScaleFlag = useCallback((el: HTMLDivElement, userScale: number) => {
+    const fitRaw = parseFloat(el.style.getPropertyValue('--stage-fit-scale'));
+    const fit = Number.isFinite(fitRaw) && fitRaw > 0 ? fitRaw : 1;
+    if (Math.abs(fit * userScale - 1) < 0.001) {
+      el.dataset.nativeScale = 'true';
+    } else {
+      delete el.dataset.nativeScale;
+    }
+  }, []);
+
   const applyScaleCssVar = useCallback(
     (nextPercent: number) => {
       if (rafIdRef.current !== null) {
@@ -99,17 +110,21 @@ function useStageScale(
         rafIdRef.current = null;
         const el = stageScaleTargetRef.current;
         if (el) {
-          el.style.setProperty('--stage-user-scale', String(nextPercent / 100));
+          const userScale = nextPercent / 100;
+          el.style.setProperty('--stage-user-scale', String(userScale));
+          syncNativeScaleFlag(el, userScale);
         }
       });
     },
-    [stageScaleTargetRef]
+    [stageScaleTargetRef, syncNativeScaleFlag]
   );
 
   useEffect(() => {
     const el = stageScaleTargetRef.current;
     if (el) {
-      el.style.setProperty('--stage-user-scale', String(latestScaleRef.current / 100));
+      const userScale = latestScaleRef.current / 100;
+      el.style.setProperty('--stage-user-scale', String(userScale));
+      syncNativeScaleFlag(el, userScale);
     }
 
     return () => {
@@ -128,7 +143,7 @@ function useStageScale(
         delete stageScaleTargetRef.current.dataset.scaling;
       }
     };
-  }, [stageScaleTargetRef]);
+  }, [stageScaleTargetRef, syncNativeScaleFlag]);
 
   const resetScale = useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -181,12 +196,19 @@ function useStageScale(
       cleanupPointerRef.current = null;
     };
 
-    const onEnd = () => finishScaling();
+    const onEnd = () => {
+      finishScaling();
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      window.removeEventListener('blur', onEnd);
+    };
     window.addEventListener('pointerup', onEnd, { once: true });
     window.addEventListener('pointercancel', onEnd, { once: true });
+    window.addEventListener('blur', onEnd, { once: true });
     cleanupPointerRef.current = () => {
       window.removeEventListener('pointerup', onEnd);
       window.removeEventListener('pointercancel', onEnd);
+      window.removeEventListener('blur', onEnd);
     };
   }, [stageScaleTargetRef]);
 
@@ -441,7 +463,32 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
         window.visualViewport?.removeEventListener('resize', updateDockMetrics);
         window.visualViewport?.removeEventListener('scroll', updateDockMetrics);
       };
-    }, [isMinimized, isCapturing, isCompactDockViewport, activeTheme]);
+    }, [isMinimized, isCapturing, isCompactDockViewport]);
+
+    const handleOpenScalePanel = useCallback(
+      () => onToggleMobilePanel('scale'),
+      [onToggleMobilePanel]
+    );
+
+    const visibleThemeScenes = THEME_SCENES[activeTheme];
+    const pixelWatchScenes = useMemo(
+      () =>
+        activeTheme === 'hourglass'
+          ? visibleThemeScenes.filter(
+              (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'pixel'
+            )
+          : [],
+      [activeTheme, visibleThemeScenes]
+    );
+    const appleWatchScenes = useMemo(
+      () =>
+        activeTheme === 'hourglass'
+          ? visibleThemeScenes.filter(
+              (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'apple'
+            )
+          : [],
+      [activeTheme, visibleThemeScenes]
+    );
 
     if (isCapturing) return null;
 
@@ -511,7 +558,6 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       );
     }
 
-    const visibleThemeScenes = THEME_SCENES[activeTheme];
     const isCompactSceneList = visibleThemeScenes.length > 10;
 
     // Material 3 Expressive Connected Button Group segment
@@ -575,19 +621,6 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
       );
     };
 
-    const pixelWatchScenes =
-      activeTheme === 'hourglass'
-        ? visibleThemeScenes.filter(
-            (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'pixel'
-          )
-        : [];
-    const appleWatchScenes =
-      activeTheme === 'hourglass'
-        ? visibleThemeScenes.filter(
-            (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'apple'
-          )
-        : [];
-
     const activeBackdropPreset =
       BACKGROUND_PRESETS.find((preset) => preset.tone === backgroundTone) ?? BACKGROUND_PRESETS[0];
     const activeSceneShortLabel = SCENE_BUTTON_LABELS[activeScene];
@@ -609,6 +642,18 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
             aria-label="Kiosk controls"
             className={`relative pointer-events-auto m3-dock-enter w-fit max-w-[calc(100vw-24px)] mx-auto rounded-full border backdrop-blur-2xl p-1 sm:p-1.5 ${dockSurface}`}
           >
+            <CornerTextPopover
+              isOpen={cornerTextPopoverOpen}
+              text={cornerText}
+              size={cornerTextSize}
+              tone={cornerTextTone}
+              isLightSurface={isLightSurface}
+              onChangeText={onChangeCornerText}
+              onChangeSize={onChangeCornerTextSize}
+              onChangeTone={onChangeCornerTextTone}
+              onClearText={onClearCornerText}
+              onClose={onCloseCornerTextPopover}
+            />
             <UrlPopover
               isOpen={urlPopoverOpen}
               activeUrl={customUrl}
@@ -626,6 +671,8 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               showBezel={showBezel}
               bezelFinish={bezelFinish}
               scalePercent={scalePercent}
+              assetCount={assetCount}
+              cornerText={cornerText}
               isLightSurface={isLightSurface}
               onSelectScene={onSelectScene}
               onToggleTransparentBackdrop={onToggleTransparentBackdrop}
@@ -635,6 +682,11 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               onScaleChange={handleScaleChange}
               onScalePointerDown={handleScalePointerDown}
               onResetScale={handleResetScale}
+              onOpenScalePanel={handleOpenScalePanel}
+              onToggleCornerTextPopover={onToggleCornerTextPopover}
+              onToggleAssetTray={onToggleAssetTray}
+              onResetFrames={onResetFrames}
+              onReloadFrames={onReloadFrames}
               onClose={onCloseMobilePanel}
             />
 
@@ -669,6 +721,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
               {activeTheme === 'freefall' && (
                 <button
                   type="button"
+                  data-freefall-toggle-trigger="true"
                   onClick={onToggleFreefallPanel}
                   aria-expanded={freefallPanelOpen}
                   aria-controls="studio-freefall-controls"
@@ -831,7 +884,44 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
 
-              {/* 9. Minimize icon button */}
+              {/* 9. More overflow icon button (condenses missing controls on mobile & tablet) */}
+              <button
+                type="button"
+                data-mobile-panel-trigger="more"
+                onClick={() => onToggleMobilePanel('more')}
+                aria-expanded={activeMobilePanel === 'more'}
+                aria-controls="studio-mobile-more-panel"
+                aria-label="More studio controls"
+                title="More controls"
+                className={`${compactIconBtn} ${
+                  activeMobilePanel === 'more' || cornerTextPopoverOpen
+                    ? iconBtnActive
+                    : iconBtnIdle
+                }`}
+              >
+                <MoreVertical className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {activeMobilePanel !== 'more' && !cornerTextPopoverOpen && (
+                  <>
+                    {cornerText.trim().length > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${
+                          isLightSurface ? 'bg-neutral-900' : 'bg-white'
+                        }`}
+                      />
+                    ) : assetCount > 0 || scalePercent !== 100 ? (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none sm:hidden absolute top-2 right-2 w-1.5 h-1.5 rounded-full ${
+                          isLightSurface ? 'bg-neutral-900' : 'bg-white'
+                        }`}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </button>
+
+              {/* 10. Minimize icon button */}
               <button
                 type="button"
                 onClick={onToggleMinimized}
@@ -914,6 +1004,7 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                   <span aria-hidden="true" className={`w-px h-4 shrink-0 ${dividerClass}`} />
                   <button
                     type="button"
+                    data-freefall-toggle-trigger="true"
                     onClick={onToggleFreefallPanel}
                     aria-expanded={freefallPanelOpen}
                     aria-controls="studio-freefall-controls"
@@ -1137,150 +1228,148 @@ export const StudioControls: React.FC<StudioControlsProps> = React.memo(
                 </div>
               </div>
 
-              {/* 4. Material 3 Expressive Scale Slider + Action Utilities */}
-              <div className="flex flex-nowrap items-center gap-1.5 shrink-0">
-                <div className={`flex flex-nowrap items-center min-h-[44px] h-11 px-1 rounded-full shrink-0 ${tonalGroupSurface}`}>
-                  <StageScaleControl
-                    scalePercent={scalePercent}
-                    isLightSurface={isLightSurface}
-                    onChange={handleScaleChange}
-                    onPointerDown={handleScalePointerDown}
-                  />
-                </div>
-
-                <div className="flex flex-nowrap items-center gap-1 shrink-0">
-                  <span aria-hidden="true" className={`w-px h-5 mx-0.5 shrink-0 ${dividerClass}`} />
-
-                  <div className="relative shrink-0">
-                    <button
-                      type="button"
-                      data-corner-text-trigger="true"
-                      onClick={onToggleCornerTextPopover}
-                      aria-expanded={cornerTextPopoverOpen}
-                      aria-controls="studio-corner-text-popover"
-                      aria-label={
-                        cornerText.trim().length > 0
-                          ? `Corner text (active: ${cornerText.trim()})`
-                          : 'Add top-left corner text'
-                      }
-                      className={`${iconBtnBase} ${
-                        cornerTextPopoverOpen || cornerText.trim().length > 0
-                          ? iconBtnActive
-                          : iconBtnIdle
-                      }`}
-                    >
-                      <CaseSensitive className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-                      {!cornerTextPopoverOpen && (
-                        <span
-                          role="tooltip"
-                          className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
-                        >
-                          {cornerText.trim().length > 0 ? 'Corner text active' : 'Corner text (Aa)'}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-
-                  <div className="relative shrink-0">
-                    <button
-                      type="button"
-                      data-url-popover-trigger="true"
-                      onClick={onToggleUrlPopover}
-                      aria-expanded={urlPopoverOpen}
-                      aria-controls="studio-url-popover"
-                      aria-label={
-                        customUrl ? `Preview live URL (active: ${customUrl})` : 'Preview live website URL'
-                      }
-                      className={`${iconBtnBase} ${
-                        urlPopoverOpen || customUrl ? iconBtnActive : iconBtnIdle
-                      }`}
-                    >
-                      <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      {!urlPopoverOpen && (
-                        <span
-                          role="tooltip"
-                          className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
-                        >
-                          {customUrl ? 'Live URL active' : 'Preview URL'}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-asset-tray-trigger="true"
-                    onClick={onToggleAssetTray}
-                    aria-expanded={assetTrayOpen}
-                    aria-controls="studio-asset-tray"
-                    aria-label={
-                      assetCount > 0
-                        ? `Screen attachments (${assetCount} uploaded)`
-                        : 'Screen attachments'
-                    }
-                    className={`${iconBtnBase} ${assetTrayOpen ? iconBtnActive : iconBtnIdle}`}
-                  >
-                    <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    {assetCount > 0 && (
-                      <span
-                        className={`font-mono-tabular tabular-nums ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full leading-none shrink-0 ${
-                          assetTrayOpen
-                            ? isLightSurface
-                              ? 'bg-white/20 text-white'
-                              : 'bg-neutral-900/15 text-neutral-950'
-                            : isLightSurface
-                              ? 'bg-neutral-900 text-white'
-                              : 'bg-white text-neutral-950'
-                        }`}
-                      >
-                        {assetCount}
-                      </span>
-                    )}
-                    <span
-                      role="tooltip"
-                      className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
-                    >
-                      {assetCount > 0 ? `Attachments (${assetCount})` : 'Attachments'}
-                    </span>
-                  </button>
-
-                  <span aria-hidden="true" className={`w-px h-5 mx-0.5 shrink-0 ${dividerClass}`} />
-
-                  <button
-                    type="button"
-                    onClick={onResetFrames}
-                    aria-label="Reset all frames to blank"
-                    className={`${iconBtnBase} ${iconBtnIdle}`}
-                  >
-                    <Ban className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span
-                      role="tooltip"
-                      className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
-                    >
-                      Reset frames
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onReloadFrames}
-                    aria-label="Reload active frames"
-                    className={`${iconBtnBase} ${iconBtnIdle}`}
-                  >
-                    <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span
-                      role="tooltip"
-                      className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
-                    >
-                      Reload frames
-                    </span>
-                  </button>
-                </div>
+              {/* 4. Material 3 Expressive Scale Slider */}
+              <div className={`flex flex-nowrap items-center min-h-[44px] h-11 px-1 rounded-full shrink-0 ${tonalGroupSurface}`}>
+                <StageScaleControl
+                  scalePercent={scalePercent}
+                  isLightSurface={isLightSurface}
+                  onChange={handleScaleChange}
+                  onPointerDown={handleScalePointerDown}
+                />
               </div>
             </div>
 
-            {/* Pinned right minimize action (always immediately reachable without scrolling) */}
-            <span aria-hidden="true" className={`w-px h-5 shrink-0 ${dividerClass}`} />
+            {/* Pinned right utility actions + minimize (outside overflow-x-auto so tooltips never clip on 1024-1535px screens) */}
+            <div className="flex flex-nowrap items-center gap-1 shrink-0">
+              <span aria-hidden="true" className={`w-px h-5 mx-0.5 shrink-0 ${dividerClass}`} />
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  data-corner-text-trigger="true"
+                  onClick={onToggleCornerTextPopover}
+                  aria-expanded={cornerTextPopoverOpen}
+                  aria-controls="studio-corner-text-popover"
+                  aria-label={
+                    cornerText.trim().length > 0
+                      ? `Corner text (active: ${cornerText.trim()})`
+                      : 'Add top-left corner text'
+                  }
+                  className={`${iconBtnBase} ${
+                    cornerTextPopoverOpen || cornerText.trim().length > 0
+                      ? iconBtnActive
+                      : iconBtnIdle
+                  }`}
+                >
+                  <CaseSensitive className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+                  {!cornerTextPopoverOpen && (
+                    <span
+                      role="tooltip"
+                      className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
+                    >
+                      {cornerText.trim().length > 0 ? 'Corner text active' : 'Corner text (Aa)'}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  data-url-popover-trigger="true"
+                  onClick={onToggleUrlPopover}
+                  aria-expanded={urlPopoverOpen}
+                  aria-controls="studio-url-popover"
+                  aria-label={
+                    customUrl ? `Preview live URL (active: ${customUrl})` : 'Preview live website URL'
+                  }
+                  className={`${iconBtnBase} ${
+                    urlPopoverOpen || customUrl ? iconBtnActive : iconBtnIdle
+                  }`}
+                >
+                  <Link2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {!urlPopoverOpen && (
+                    <span
+                      role="tooltip"
+                      className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
+                    >
+                      {customUrl ? 'Live URL active' : 'Preview URL'}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                data-asset-tray-trigger="true"
+                onClick={onToggleAssetTray}
+                aria-expanded={assetTrayOpen}
+                aria-controls="studio-asset-tray"
+                aria-label={
+                  assetCount > 0
+                    ? `Screen attachments (${assetCount} uploaded)`
+                    : 'Screen attachments'
+                }
+                className={`${iconBtnBase} ${assetTrayOpen ? iconBtnActive : iconBtnIdle}`}
+              >
+                <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {assetCount > 0 && (
+                  <span
+                    className={`font-mono-tabular tabular-nums ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full leading-none shrink-0 ${
+                      assetTrayOpen
+                        ? isLightSurface
+                          ? 'bg-white/20 text-white'
+                          : 'bg-neutral-900/15 text-neutral-950'
+                        : isLightSurface
+                          ? 'bg-neutral-900 text-white'
+                          : 'bg-white text-neutral-950'
+                    }`}
+                  >
+                    {assetCount}
+                  </span>
+                )}
+                <span
+                  role="tooltip"
+                  className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
+                >
+                  {assetCount > 0 ? `Attachments (${assetCount})` : 'Attachments'}
+                </span>
+              </button>
+
+              <span aria-hidden="true" className={`w-px h-5 mx-0.5 shrink-0 ${dividerClass}`} />
+
+              <button
+                type="button"
+                onClick={onResetFrames}
+                aria-label="Reset all frames to blank"
+                className={`${iconBtnBase} ${iconBtnIdle}`}
+              >
+                <Ban className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span
+                  role="tooltip"
+                  className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
+                >
+                  Reset frames
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onReloadFrames}
+                aria-label="Reload active frames"
+                className={`${iconBtnBase} ${iconBtnIdle}`}
+              >
+                <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span
+                  role="tooltip"
+                  className={`${actionTooltipBase} left-1/2 -translate-x-1/2`}
+                >
+                  Reload frames
+                </span>
+              </button>
+
+              <span aria-hidden="true" className={`w-px h-5 mx-0.5 shrink-0 ${dividerClass}`} />
+            </div>
             <button
               type="button"
               onClick={onToggleMinimized}

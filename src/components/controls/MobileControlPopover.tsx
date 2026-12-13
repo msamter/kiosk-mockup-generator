@@ -1,11 +1,15 @@
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Ban,
+  CaseSensitive,
   Check,
   Grid2x2,
   Layers,
   Monitor,
+  Paperclip,
   RotateCcw,
+  RotateCw,
   Smartphone,
   Tablet,
   Watch,
@@ -26,7 +30,7 @@ import {
 } from '../../types/studio';
 import { StudioRangeSlider } from './StudioRangeSlider';
 
-export type MobileControlPanelId = 'scene' | 'backdrop' | 'bezel' | 'scale';
+export type MobileControlPanelId = 'scene' | 'backdrop' | 'bezel' | 'scale' | 'more';
 
 interface MobileControlPopoverProps {
   activePanel: MobileControlPanelId | null;
@@ -37,6 +41,8 @@ interface MobileControlPopoverProps {
   showBezel: boolean;
   bezelFinish: BezelFinishId;
   scalePercent: number;
+  assetCount: number;
+  cornerText: string;
   isLightSurface: boolean;
   onSelectScene: (scene: StudioPageId) => void;
   onToggleTransparentBackdrop: () => void;
@@ -46,6 +52,11 @@ interface MobileControlPopoverProps {
   onScaleChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onScalePointerDown: () => void;
   onResetScale: () => void;
+  onOpenScalePanel: () => void;
+  onToggleCornerTextPopover: () => void;
+  onToggleAssetTray: () => void;
+  onResetFrames: () => void;
+  onReloadFrames: () => void;
   onClose: () => void;
 }
 
@@ -66,6 +77,8 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
     showBezel,
     bezelFinish,
     scalePercent,
+    assetCount,
+    cornerText,
     isLightSurface,
     onSelectScene,
     onToggleTransparentBackdrop,
@@ -75,6 +88,11 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
     onScaleChange,
     onScalePointerDown,
     onResetScale,
+    onOpenScalePanel,
+    onToggleCornerTextPopover,
+    onToggleAssetTray,
+    onResetFrames,
+    onReloadFrames,
     onClose,
   }) => {
     const panelRef = useRef<HTMLDivElement | null>(null);
@@ -97,10 +115,17 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
         }
         restoreFocusRafRef.current = requestAnimationFrame(() => {
           restoreFocusRafRef.current = null;
-          const trigger = document.querySelector<HTMLButtonElement>(
+          const primaryTrigger = document.querySelector<HTMLButtonElement>(
             `[data-mobile-panel-trigger="${panelId}"]`
           );
-          trigger?.focus();
+          if (primaryTrigger && primaryTrigger.offsetParent !== null) {
+            primaryTrigger.focus();
+            return;
+          }
+          const fallbackTrigger = document.querySelector<HTMLButtonElement>(
+            '[data-mobile-panel-trigger="more"]'
+          );
+          fallbackTrigger?.focus();
         });
       },
       [onClose]
@@ -121,9 +146,7 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
         const target = event.target as Node | null;
         if (!target) return;
         if (panelRef.current && !panelRef.current.contains(target)) {
-          const trigger = (target as Element).closest?.(
-            `[data-mobile-panel-trigger="${activePanel}"]`
-          );
+          const trigger = (target as Element).closest?.('[data-mobile-panel-trigger]');
           if (!trigger) {
             onClose();
           }
@@ -137,6 +160,26 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
         document.removeEventListener('pointerdown', handlePointerDown);
       };
     }, [activePanel, closeAndRestoreFocus, onClose]);
+
+    const visibleScenes = THEME_SCENES[activeTheme];
+    const pixelWatchScenes = useMemo(
+      () =>
+        activeTheme === 'hourglass'
+          ? visibleScenes.filter(
+              (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'pixel'
+            )
+          : [],
+      [activeTheme, visibleScenes]
+    );
+    const appleWatchScenes = useMemo(
+      () =>
+        activeTheme === 'hourglass'
+          ? visibleScenes.filter(
+              (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'apple'
+            )
+          : [],
+      [activeTheme, visibleScenes]
+    );
 
     if (!activePanel) return null;
 
@@ -157,20 +200,6 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
     const optionActive = isLightSurface
       ? 'bg-neutral-900 text-white shadow-[0_3px_10px_rgba(0,0,0,0.16)]'
       : 'bg-white text-neutral-950 shadow-[0_3px_12px_rgba(0,0,0,0.45)]';
-
-    const visibleScenes = THEME_SCENES[activeTheme];
-    const pixelWatchScenes =
-      activeTheme === 'hourglass'
-        ? visibleScenes.filter(
-            (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'pixel'
-          )
-        : [];
-    const appleWatchScenes =
-      activeTheme === 'hourglass'
-        ? visibleScenes.filter(
-            (scene) => HOURGLASS_SCENE_LAYOUTS[scene as HourglassSceneId]?.model === 'apple'
-          )
-        : [];
 
     const activeBackdropPreset = BACKGROUND_PRESETS.find((p) => p.tone === backgroundTone);
     const activeBezelFinish = BEZEL_FINISH_LIST.find((f) => f.id === bezelFinish);
@@ -234,6 +263,129 @@ export const MobileControlPopover: React.FC<MobileControlPopoverProps> = React.m
         </button>
       );
     };
+
+    const hasCornerText = cornerText.trim().length > 0;
+
+    if (activePanel === 'more') {
+      const moreActionBase =
+        'relative flex-col items-center justify-center gap-1 min-w-[56px] min-h-[52px] px-2.5 py-1.5 rounded-[16px] text-[10px] font-semibold leading-none tracking-tight shrink-0 m3-spring transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.94] studio-focus-ring';
+
+      const moreContent = (
+        <div
+          id="studio-mobile-more-panel"
+          ref={panelRef}
+          role="dialog"
+          aria-modal="false"
+          aria-label="More studio controls"
+          style={{
+            bottom:
+              'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 10px))',
+          }}
+          className={`m3-menu-enter origin-bottom fixed z-[55] inset-x-0 mx-auto w-fit max-w-[calc(100vw-24px)] rounded-[22px] border backdrop-blur-2xl p-1.5 ${panelSurface}`}
+        >
+          <div
+            className="flex flex-nowrap items-center justify-center gap-1 overflow-x-auto no-scrollbar overscroll-x-contain"
+            role="group"
+            aria-label="Additional controls"
+          >
+            {/* Scale — hidden on mobile taskbar (< 640px), already visible on tablet */}
+            <button
+              type="button"
+              onClick={onOpenScalePanel}
+              aria-label={`Scale: ${scalePercent}%`}
+              title={`Scale: ${scalePercent}%`}
+              className={`inline-flex sm:hidden ${moreActionBase} ${
+                scalePercent !== 100 ? optionActive : optionIdle
+              }`}
+            >
+              <ZoomIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className={scalePercent !== 100 ? 'font-mono-tabular tabular-nums' : ''}>
+                {scalePercent !== 100 ? `${scalePercent}%` : 'Scale'}
+              </span>
+            </button>
+
+            {/* Corner Text — missing on both mobile and tablet taskbars */}
+            <button
+              type="button"
+              onClick={onToggleCornerTextPopover}
+              aria-label={
+                hasCornerText
+                  ? `Corner text (active: ${cornerText.trim()})`
+                  : 'Add top-left corner text'
+              }
+              title={hasCornerText ? 'Corner text active' : 'Corner text (Aa)'}
+              className={`inline-flex ${moreActionBase} ${
+                hasCornerText ? optionActive : optionIdle
+              }`}
+            >
+              <CaseSensitive className="w-[18px] h-[18px] shrink-0" aria-hidden="true" />
+              <span>Text</span>
+            </button>
+
+            {/* Attachments — hidden on mobile taskbar (< 640px), already visible on tablet */}
+            <button
+              type="button"
+              onClick={onToggleAssetTray}
+              aria-label={
+                assetCount > 0
+                  ? `Screen attachments (${assetCount} uploaded)`
+                  : 'Screen attachments'
+              }
+              title={assetCount > 0 ? `Attachments (${assetCount})` : 'Attachments'}
+              className={`inline-flex sm:hidden ${moreActionBase} ${
+                assetCount > 0 ? optionActive : optionIdle
+              }`}
+            >
+              <Paperclip className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {assetCount > 0 && (
+                <span
+                  className={`pointer-events-none absolute top-1 right-1.5 font-mono-tabular tabular-nums text-[9px] font-semibold min-w-[15px] h-[15px] px-1 rounded-full inline-flex items-center justify-center leading-none ${
+                    isLightSurface
+                      ? 'bg-white text-neutral-950'
+                      : 'bg-neutral-950 text-white'
+                  }`}
+                >
+                  {assetCount}
+                </span>
+              )}
+              <span>Assets</span>
+            </button>
+
+            {/* Reset frames — missing on both mobile and tablet taskbars */}
+            <button
+              type="button"
+              onClick={() => {
+                onResetFrames();
+                onClose();
+              }}
+              aria-label="Reset all frames to blank"
+              title="Reset frames"
+              className={`inline-flex ${moreActionBase} ${optionIdle}`}
+            >
+              <Ban className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Reset</span>
+            </button>
+
+            {/* Reload frames — hidden on mobile taskbar (< 640px), already visible on tablet */}
+            <button
+              type="button"
+              onClick={() => {
+                onReloadFrames();
+                onClose();
+              }}
+              aria-label="Reload active frames"
+              title="Reload frames"
+              className={`inline-flex sm:hidden ${moreActionBase} ${optionIdle}`}
+            >
+              <RotateCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Reload</span>
+            </button>
+          </div>
+        </div>
+      );
+
+      return typeof document !== 'undefined' ? createPortal(moreContent, document.body) : moreContent;
+    }
 
     const content = (
       <div

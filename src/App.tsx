@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { AssetTray } from './components/controls/AssetTray';
 import { FreefallControls } from './components/controls/FreefallControls';
 import { MobileControlPanelId } from './components/controls/MobileControlPopover';
 import { ScreenshotButton } from './components/controls/ScreenshotButton';
-import { StageComposition } from './components/StageComposition';
+import { StageComposition } from './stages/StageComposition';
 import { StudioControls } from './components/controls/StudioControls';
 import { StudioErrorBoundary } from './components/StudioErrorBoundary';
 import { StudioToastHost, StudioToastHostHandle } from './components/StudioToastHost';
@@ -14,6 +14,7 @@ import { useVisualViewport } from './hooks/useVisualViewport';
 import { FrameOverride, UploadedAsset } from './types/assets';
 import {
   AngleSceneId,
+  BACKGROUND_PRESETS,
   BezelFinishId,
   CharismaSceneId,
   CornerTextSize,
@@ -161,7 +162,13 @@ export function App() {
 
   const activeTheme: StudioThemeId = getThemeForScene(activeScene);
   const activeThemeScenes = THEME_SCENES[activeTheme];
-  const { fitScale, responsiveGrid, responsiveCharismaWave, responsiveHourglass } = useViewportScale(
+  const {
+    fitScale,
+    nativePhoneScreen,
+    responsiveGrid,
+    responsiveCharismaWave,
+    responsiveHourglass,
+  } = useViewportScale(
     activeScene,
     stageViewportRef,
     isCapturing
@@ -174,6 +181,8 @@ export function App() {
   );
   const visibleFrames = SCENE_FRAME_INDICES[activeScene];
   const visibleFrameCount = SCENE_VISIBLE_COUNTS[activeScene];
+  const visibleFrameCountRef = useRef(visibleFrameCount);
+  visibleFrameCountRef.current = visibleFrameCount;
 
   useEffect(() => {
     scheduleSaveStudioSettings({
@@ -199,13 +208,21 @@ export function App() {
     cornerTextTone,
   ]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const target = stageContentRef.current;
-    if (target) {
-      const initialPercent = loadPersistedScalePercent();
-      target.style.setProperty('--stage-user-scale', String(initialPercent / 100));
+    if (!target) return;
+    let userScale = parseFloat(target.style.getPropertyValue('--stage-user-scale'));
+    if (!Number.isFinite(userScale) || userScale <= 0) {
+      userScale = loadPersistedScalePercent() / 100;
+      target.style.setProperty('--stage-user-scale', String(userScale));
     }
-  }, []);
+    target.style.setProperty('--stage-fit-scale', String(fitScale));
+    if (Math.abs(fitScale * userScale - 1) < 0.001) {
+      target.dataset.nativeScale = 'true';
+    } else {
+      delete target.dataset.nativeScale;
+    }
+  }, [fitScale]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -315,11 +332,13 @@ export function App() {
       }
 
       if (typeof targetFrameIndex === 'number') {
+        const currentVisibleCount = visibleFrameCountRef.current;
+        const clampedStart = Math.max(1, Math.min(currentVisibleCount, targetFrameIndex));
         setFrameOverrides((prev) => {
           const next = { ...prev };
           prepared.forEach((asset, offset) => {
-            const slot = targetFrameIndex + offset;
-            if (slot <= visibleFrameCount) {
+            const slot = clampedStart + offset;
+            if (slot <= currentVisibleCount) {
               next[slot] = {
                 assetId: asset.id,
                 objectUrl: asset.objectUrl,
@@ -330,7 +349,7 @@ export function App() {
           });
           return next;
         });
-        setSelectedFrameIndex(targetFrameIndex);
+        setSelectedFrameIndex(clampedStart);
       }
 
       const skippedTotal = rejectedCount + failedCount;
@@ -348,7 +367,7 @@ export function App() {
         );
       }
     },
-    [visibleFrameCount, revokeObjectUrl, trackObjectUrl]
+    [revokeObjectUrl, trackObjectUrl]
   );
 
   const handleAssignAssetToFrame = useCallback((asset: UploadedAsset, frameIndex: number) => {
@@ -470,7 +489,10 @@ export function App() {
     setIsTransparentBackdrop(false);
     setBackgroundTone(tone);
     setCornerTextTone('auto');
-    toastRef.current?.announce(`Backdrop tone set to ${tone}%`);
+    const preset = BACKGROUND_PRESETS.find((item) => item.tone === tone);
+    toastRef.current?.announce(
+      preset ? `Backdrop set to ${preset.label}` : `Backdrop tone set to ${tone}%`
+    );
   }, []);
 
   const handleToggleTransparentBackdrop = useCallback(() => {
@@ -497,6 +519,9 @@ export function App() {
   }, []);
 
   const handleSelectScene = useCallback((scene: StudioPageId) => {
+    if (!isFreefallScene(scene)) {
+      setIsFreefallInteracting(false);
+    }
     setActiveScene(scene);
     toastRef.current?.announce(`Selected ${SCENE_STAGE_LABELS[scene]}`);
     if (isAngleScene(scene)) {
@@ -524,6 +549,9 @@ export function App() {
 
   const handleSelectTheme = useCallback(
     (theme: StudioThemeId) => {
+      if (theme !== 'freefall') {
+        setIsFreefallInteracting(false);
+      }
       if (theme === 'angles') {
         setActiveScene((current) => (isAngleScene(current) ? current : lastAngleScene));
       } else if (theme === 'charisma') {
@@ -665,6 +693,12 @@ export function App() {
     savePersistedScalePercent(100);
     if (stageContentRef.current) {
       stageContentRef.current.style.setProperty('--stage-user-scale', '1');
+      const currentFit = parseFloat(stageContentRef.current.style.getPropertyValue('--stage-fit-scale'));
+      if (!Number.isFinite(currentFit) || Math.abs(currentFit - 1) < 0.001) {
+        stageContentRef.current.dataset.nativeScale = 'true';
+      } else {
+        delete stageContentRef.current.dataset.nativeScale;
+      }
     }
     toastRef.current?.show('Reloaded active frames and reset scale to 100%.', 'info', 2400);
   }, []);
@@ -704,6 +738,11 @@ export function App() {
   }, []);
 
   const handleRecoverResetSettings = useCallback(() => {
+    assetsRef.current.forEach((asset) => {
+      revokeObjectUrl(asset.objectUrl);
+    });
+    assetsRef.current = [];
+    setAssets([]);
     setActiveScene(DEFAULT_STUDIO_SETTINGS.activeScene);
     setBackgroundTone(DEFAULT_STUDIO_SETTINGS.backgroundTone);
     setIsTransparentBackdrop(DEFAULT_STUDIO_SETTINGS.isTransparentBackdrop);
@@ -713,6 +752,9 @@ export function App() {
     setCornerText(DEFAULT_STUDIO_SETTINGS.cornerText);
     setCornerTextSize(DEFAULT_STUDIO_SETTINGS.cornerTextSize);
     setCornerTextTone(DEFAULT_STUDIO_SETTINGS.cornerTextTone);
+    setFreefallRotation(DEFAULT_FREEFALL_ROTATION);
+    setIsFreefallInteracting(false);
+    setFreefallPanelOpen(true);
     setFrameOverrides({});
     setSelectedFrameIndex(1);
     setThemeMenuOpen(false);
@@ -722,10 +764,17 @@ export function App() {
     setActiveMobilePanel(null);
     setIsMinimized(false);
     setScaleResetNonce((prev) => prev + 1);
+    savePersistedScalePercent(100);
     if (stageContentRef.current) {
       stageContentRef.current.style.setProperty('--stage-user-scale', '1');
+      const currentFit = parseFloat(stageContentRef.current.style.getPropertyValue('--stage-fit-scale'));
+      if (!Number.isFinite(currentFit) || Math.abs(currentFit - 1) < 0.001) {
+        stageContentRef.current.dataset.nativeScale = 'true';
+      } else {
+        delete stageContentRef.current.dataset.nativeScale;
+      }
     }
-  }, []);
+  }, [revokeObjectUrl]);
 
   const handleScreenshot = useCallback(async () => {
     if (captureInFlightRef.current) return;
@@ -825,6 +874,7 @@ export function App() {
       if (!event.dataTransfer.types.includes('Files')) return;
       event.preventDefault();
       const { files, rejectedCount } = await extractImageFilesFromDataTransfer(event.dataTransfer);
+      if (!isMountedRef.current) return;
       if (files.length > 0 || rejectedCount > 0) {
         await addPreparedFiles(files, rejectedCount, selectedFrameIndex ?? 1);
       }
@@ -918,6 +968,7 @@ export function App() {
               >
                 <StageComposition
                   activeScene={activeScene}
+                  nativePhoneScreen={nativePhoneScreen}
                   responsiveGrid={responsiveGrid}
                   responsiveCharismaWave={responsiveCharismaWave}
                   responsiveHourglass={responsiveHourglass}

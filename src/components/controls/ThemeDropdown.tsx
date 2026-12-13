@@ -66,6 +66,9 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
     const scrollContainerRef = useRef<HTMLDivElement | null>(null);
     const triggerRef = useRef<HTMLButtonElement | null>(null);
     const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+    itemRefs.current.length = STUDIO_THEMES.length;
+    const activeThemeRef = useRef<StudioThemeId>(activeTheme);
+    activeThemeRef.current = activeTheme;
     const restoreFocusRafRef = useRef<number | null>(null);
     const scrollIdleTimerRef = useRef<number | null>(null);
     const dragCleanupRef = useRef<(() => void) | null>(null);
@@ -156,7 +159,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
 
       const activeIdx = Math.max(
         0,
-        STUDIO_THEMES.findIndex((theme) => theme.id === activeTheme)
+        STUDIO_THEMES.findIndex((theme) => theme.id === activeThemeRef.current)
       );
       let thumbRafId = 0;
       const rafId = requestAnimationFrame(() => {
@@ -249,7 +252,7 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
         window.visualViewport?.removeEventListener('resize', handleViewportChange);
         document.removeEventListener('pointerdown', handlePointerDown);
       };
-    }, [isOpen, activeTheme, closeAndRestoreFocus, onClose, syncMenuAnchor, updateScrollThumb]);
+    }, [isOpen, closeAndRestoreFocus, onClose, syncMenuAnchor, updateScrollThumb]);
 
     const handleMenuScroll = useCallback(() => {
       updateScrollThumb();
@@ -295,16 +298,19 @@ export const ThemeDropdown: React.FC<ThemeDropdownProps> = React.memo(
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', finishDrag);
         window.removeEventListener('pointercancel', finishDrag);
+        window.removeEventListener('blur', finishDrag);
         dragCleanupRef.current = null;
       };
 
       window.addEventListener('pointermove', handlePointerMove);
       window.addEventListener('pointerup', finishDrag, { once: true });
       window.addEventListener('pointercancel', finishDrag, { once: true });
+      window.addEventListener('blur', finishDrag, { once: true });
       dragCleanupRef.current = () => {
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', finishDrag);
         window.removeEventListener('pointercancel', finishDrag);
+        window.removeEventListener('blur', finishDrag);
       };
     }, []);
 

@@ -46,16 +46,32 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const folderInputRef = useRef<HTMLInputElement | null>(null);
     const restoreFocusRafRef = useRef<number | null>(null);
+    const isMountedRef = useRef(true);
     const [isDragHover, setIsDragHover] = useState(false);
 
     useEffect(() => {
+      isMountedRef.current = true;
       return () => {
+        isMountedRef.current = false;
         if (restoreFocusRafRef.current !== null) {
           cancelAnimationFrame(restoreFocusRafRef.current);
           restoreFocusRafRef.current = null;
         }
       };
     }, []);
+
+    useEffect(() => {
+      if (!isDragHover) return;
+      const clearDragHover = () => setIsDragHover(false);
+      window.addEventListener('dragend', clearDragHover);
+      window.addEventListener('drop', clearDragHover);
+      window.addEventListener('blur', clearDragHover);
+      return () => {
+        window.removeEventListener('dragend', clearDragHover);
+        window.removeEventListener('drop', clearDragHover);
+        window.removeEventListener('blur', clearDragHover);
+      };
+    }, [isDragHover]);
 
     const closeAndRestoreFocus = useCallback(() => {
       onClose();
@@ -64,10 +80,17 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
       }
       restoreFocusRafRef.current = requestAnimationFrame(() => {
         restoreFocusRafRef.current = null;
-        const trigger = document.querySelector<HTMLButtonElement>(
+        const primaryTrigger = document.querySelector<HTMLButtonElement>(
           '[data-asset-tray-trigger="true"]'
         );
-        trigger?.focus();
+        if (primaryTrigger && primaryTrigger.offsetParent !== null) {
+          primaryTrigger.focus();
+          return;
+        }
+        const fallbackTrigger = document.querySelector<HTMLButtonElement>(
+          '[data-mobile-panel-trigger="more"]'
+        );
+        fallbackTrigger?.focus();
       });
     }, [onClose]);
 
@@ -123,10 +146,13 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
 
     const handleDrop = useCallback(
       async (event: React.DragEvent<HTMLElement>) => {
+        const hasFiles = Array.from(event.dataTransfer.types).includes('Files');
+        if (!hasFiles) return;
         event.preventDefault();
         event.stopPropagation();
         setIsDragHover(false);
         const { files, rejectedCount } = await extractImageFilesFromDataTransfer(event.dataTransfer);
+        if (!isMountedRef.current) return;
         if (files.length > 0 || rejectedCount > 0) {
           onAddFiles(files, rejectedCount);
         }
@@ -171,6 +197,7 @@ export const AssetTray: React.FC<AssetTrayProps> = React.memo(
             'max(calc(72px + env(safe-area-inset-bottom, 0px)), calc(var(--studio-dock-top-offset, 72px) + 12px))',
         }}
         onDragOver={(event) => {
+          if (!Array.from(event.dataTransfer.types).includes('Files')) return;
           event.preventDefault();
           event.stopPropagation();
           if (!isDragHover) setIsDragHover(true);

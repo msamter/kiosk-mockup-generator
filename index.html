@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0b0b0b" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="icon" type="image/webp" href="/assets/app-icon.webp" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icon-192.png" />
+    <link rel="icon" type="image/webp" sizes="400x400" href="/assets/app-icon.webp" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="canonical" href="https://kiosk-mockup-generator.micahsamter.com/" />
     <title>Kiosk – Multi-Device Mockup Showcase Studio</title>
@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="Kiosk" />
     <meta
       name="description"
-      content="Create studio-grade smartphone, tablet, desktop, and smartwatch mockups with live URL previews, custom screenshots, and clean 16:9 PNG capture."
+      content="Interactive smartphone, tablet, desktop, smartwatch, and live-action mockup showcase studio with live URL previews, custom screenshot uploads, synchronized hardware finishes, and clean 16:9 PNG capture."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://kiosk-mockup-generator.micahsamter.com/" />
@@ -24,7 +24,7 @@
     <meta property="og:title" content="Kiosk – Multi-Device Mockup Showcase Studio" />
     <meta
       property="og:description"
-      content="Create studio-grade smartphone, tablet, desktop, and smartwatch mockups with live URL previews, custom screenshots, and clean 16:9 PNG capture."
+      content="Interactive smartphone, tablet, desktop, smartwatch, and live-action mockup showcase studio with live URL previews, custom screenshot uploads, synchronized hardware finishes, and clean 16:9 PNG capture."
     />
     <meta
       property="og:image"
@@ -36,7 +36,7 @@
     <meta name="twitter:title" content="Kiosk – Multi-Device Mockup Showcase Studio" />
     <meta
       name="twitter:description"
-      content="Create studio-grade smartphone, tablet, desktop, and smartwatch mockups with live URL previews, custom screenshots, and clean 16:9 PNG capture."
+      content="Interactive smartphone, tablet, desktop, smartwatch, and live-action mockup showcase studio with live URL previews, custom screenshot uploads, synchronized hardware finishes, and clean 16:9 PNG capture."
     />
     <meta
       name="twitter:image"
@@ -45,7 +45,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script type="application/ld+json">
@@ -65,7 +70,7 @@
       }
     </script>
   </head>
-  <body class="antialiased selection:bg-neutral-500/30">
+  <body class="selection:bg-neutral-500/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
